@@ -4,7 +4,7 @@ import { api, auth, fmtDate } from '../api';
 import { useApi, Spinner, Empty, Button, PageHeader, Select, Modal, Field, ErrorBox, toast, Badge } from '../components/ui';
 import { useMasters } from '../components/forms';
 
-/** Create / edit one JD: company + department + profile, then write it by hand or with AI. */
+/** Create / edit one JD: company + profile, then write it by hand or with AI. */
 export function JDForm({ initial, onClose, onSaved }) {
   const { names } = useMasters();
   const [f, setF] = useState({ ...initial });
@@ -33,9 +33,8 @@ export function JDForm({ initial, onClose, onSaved }) {
   return (
     <Modal open wide onClose={onClose} title={f.id ? `Edit JD – ${f.profile}` : 'Create JD'}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Save JD</Button></>}>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Company *"><Select value={f.company || ''} onChange={set('company')} placeholder="Select company" options={names('company')} /></Field>
-        <Field label="Department"><Select value={f.department || ''} onChange={set('department')} placeholder="Select department" options={names('department')} /></Field>
         <Field label="Profile *">
           <input className="input" list="dl-profile" value={f.profile || ''} onChange={set('profile')} placeholder="e.g. ACCOUNTANT" />
           <datalist id="dl-profile">{names('designation').map((d) => <option key={d} value={d} />)}</datalist>
@@ -61,7 +60,7 @@ export function JDView({ jd, onClose, onEdit }) {
     <Modal open wide onClose={onClose} title={`${jd.profile} – ${jd.company}`}
       footer={<><Button variant="secondary" icon={Copy} onClick={copy}>Copy</Button>{onEdit && <Button icon={Pencil} onClick={onEdit}>Edit JD</Button>}</>}>
       <div className="mb-3 flex flex-wrap gap-2 text-xs">
-        {jd.department && <Badge>{jd.department}</Badge>}{jd.experience && <Badge color="blue">{jd.experience}</Badge>}{jd.qualification && <Badge color="purple">{jd.qualification}</Badge>}
+        {jd.experience && <Badge color="blue">{jd.experience}</Badge>}{jd.qualification && <Badge color="purple">{jd.qualification}</Badge>}
       </div>
       <pre className="whitespace-pre-wrap rounded-lg bg-slate-50 p-4 font-sans text-sm leading-relaxed text-slate-700">{jd.jd_text}</pre>
     </Modal>
@@ -70,10 +69,10 @@ export function JDView({ jd, onClose, onEdit }) {
 
 export default function JDLibrary() {
   const { names } = useMasters();
-  const [flt, setFlt] = useState({ company: '', department: '', profile: '', q: '' });
+  const [flt, setFlt] = useState({ company: '', profile: '', q: '' });
   const [form, setForm] = useState(null);
   const [view, setView] = useState(null);
-  const { data, loading, reload } = useApi(`/jds?${new URLSearchParams(flt)}`, [flt.company, flt.department, flt.profile, flt.q]);
+  const { data, loading, reload } = useApi(`/jds?${new URLSearchParams(flt)}`, [flt.company, flt.profile, flt.q]);
   const canEdit = ['admin', 'recruiter', 'hr'].includes(auth.user?.role);
   const setF = (k) => (e) => setFlt({ ...flt, [k]: e.target.value });
   const remove = async (j) => { if (!window.confirm(`Remove JD ${j.profile} – ${j.company}?`)) return; await api(`/jds/${j.id}`, { method: 'DELETE' }); toast('JD removed'); reload(); };
@@ -84,7 +83,6 @@ export default function JDLibrary() {
         actions={canEdit && <Button icon={Plus} onClick={() => setForm({})}>Create JD</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="w-52"><Select value={flt.company} onChange={setF('company')} placeholder="All companies" options={names('company')} /></div>
-        <div className="w-48"><Select value={flt.department} onChange={setF('department')} placeholder="All departments" options={names('department')} /></div>
         <div className="w-56"><Select value={flt.profile} onChange={setF('profile')} placeholder="All profiles" options={[...new Set((data || []).map((j) => j.profile))].sort()} /></div>
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -94,13 +92,12 @@ export default function JDLibrary() {
       {loading && !data ? <Spinner /> : !data.length ? <Empty text="No JD yet – click “Create JD”." /> : (
         <div className="card overflow-x-auto">
           <table className="w-full">
-            <thead><tr><th className="th">Profile</th><th className="th">Company</th><th className="th">Department</th><th className="th">Experience</th><th className="th text-right">Used in inward</th><th className="th">Updated</th><th className="th" /></tr></thead>
+            <thead><tr><th className="th">Profile</th><th className="th">Company</th><th className="th">Experience</th><th className="th text-right">Used in inward</th><th className="th">Updated</th><th className="th" /></tr></thead>
             <tbody>
               {data.map((j) => (
                 <tr key={j.id} className="hover:bg-slate-50">
                   <td className="td"><button className="link" onClick={() => setView(j)}>{j.profile}</button></td>
                   <td className="td text-sm">{j.company}</td>
-                  <td className="td text-sm">{j.department || '—'}</td>
                   <td className="td text-sm">{j.experience || '—'}</td>
                   <td className="td text-right tabular-nums">{j.used}</td>
                   <td className="td whitespace-nowrap text-xs text-slate-500">{fmtDate(j.updated_at || j.created_at, false)}<div>{j.created_by_name}</div></td>
