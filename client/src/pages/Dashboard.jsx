@@ -114,21 +114,21 @@ export default function Dashboard() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             <Stat icon={ClipboardList} label="Open requirements" value={k.open_requirements} sub={`${k.open_positions} positions to fill`} onClick={() => nav('/requirements?status=Open')} />
             <Stat icon={Users} tone="sky" label="Candidates in pipeline" value={k.active_candidates} onClick={() => nav('/candidates?status=Active')} />
-            <Stat icon={AlertTriangle} tone="red" label="Overdue steps (team)" value={k.overdue_tasks} sub={`${k.pending_tasks} due incl. today`} onClick={() => nav('/tasks?when=overdue&scope=all')} />
+            <Stat icon={AlertTriangle} tone="red" label="Overdue steps (team)" value={k.overdue_tasks} sub={`${k.pending_tasks} due incl. today`} onClick={() => nav('/rescue')} />
             <Stat icon={CalendarClock} tone="amber" label="Interviews today" value={k.interviews_today} />
-            <Stat icon={PauseCircle} tone="amber" label="Waiting for Ritesh Sir" value={k.on_hold_ritesh_sir} sub="hold decisions" onClick={() => nav('/tasks?stage=outward')} />
+            <Stat icon={PauseCircle} tone="amber" label="Waiting for Ritesh Sir" value={k.on_hold_ritesh_sir} sub="hold decisions" onClick={() => nav('/looker')} />
             <Stat icon={Timer} tone="sky" label="Avg. days to select" value={k.avg_time_to_hire_days} sub="sourced → final select" />
           </div>
         </section>
       ); })()}
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="My tasks due" actions={<Link to="/tasks" className="link text-xs">Open all</Link>} bodyClass="p-0">
+        <Card title="My tasks due" actions={<Link to="/looker" className="link text-xs">Open Looker</Link>} bodyClass="p-0">
           {tasks.loading ? <Spinner /> : !tasks.data?.length ? <Empty text="All clear – nothing due 🎉" /> : (
             <ul className="max-h-[300px] divide-y divide-slate-100 overflow-y-auto">
               {tasks.data.slice(0, 12).map((t) => (
                 <li key={t.id} className="px-4 py-2.5">
-                  <Link to="/tasks" className="block">
+                  <Link to="/looker" className="block">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-sm font-medium text-slate-800">{t.title}</span>
                       {t.overdue_hours > 0 ? <Badge color="red">{t.overdue_hours > 48 ? `${Math.round(t.overdue_hours / 24)}d` : `${t.overdue_hours}h`} late</Badge> : <Badge color="amber">today</Badge>}

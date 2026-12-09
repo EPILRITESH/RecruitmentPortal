@@ -27,11 +27,14 @@ export async function createCandidate(b, opts = {}) {
   const source = String(b.source || 'CAREERS PAGE / WALK-IN').trim().toUpperCase();
   const plat = await get('SELECT method, email FROM platforms WHERE name=?', source);
   const src = await get(`SELECT email FROM masters WHERE type='source' AND name=?`, source);
-  const code = await nextCode('candidates', 'OUT', 2891);
-  const x = await run(`INSERT INTO candidates(code, requirement_id, name, mobile, email, source, consultancy_email, current_company, experience_years, current_ctc, expected_ctc,
+  // SR NO from the outward form = the number in OUT-xxxx (auto when empty or already used)
+  let code = await nextCode('candidates', 'OUT', 2891);
+  const sr = String(b.sr_no || '').replace(/\D/g, '');
+  if (sr && !(await get('SELECT id FROM candidates WHERE code=?', `OUT-${sr}`))) code = `OUT-${sr}`;
+  const x = await run(`INSERT INTO candidates(code, sr_no, requirement_id, name, mobile, email, source, consultancy_email, current_company, experience_years, current_ctc, expected_ctc,
                  notice_period, location, qualification, skills, resume_path, resume_url, resume_text, apply_token, channel, created_by, created_at)
-                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    code, reqId, String(b.name).trim(), mobile, b.email || null, source, b.consultancy_email || (plat?.method === 'email' ? plat.email : null) || src?.email || null,
+                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    code, code.split('-')[1], reqId, String(b.name).trim(), mobile, b.email || null, source, b.consultancy_email || (plat?.method === 'email' ? plat.email : null) || src?.email || null,
     b.current_company || null, b.experience_years ? Number(b.experience_years) || null : null, b.current_ctc || null, b.expected_ctc || null, b.notice_period || null,
     b.location || null, b.qualification || null, Array.isArray(b.skills) ? b.skills.join(', ') : b.skills || null, opts.resume_path || null, b.resume_url || null,
     b.resume_text || null, crypto.randomBytes(9).toString('base64url'), opts.channel || 'manual', opts.user?.id ?? null, now());

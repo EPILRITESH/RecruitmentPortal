@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, Search, Download, LayoutList, Columns3, FileSpreadsheet, Upload } from 'lucide-react';
+import { Plus, Search, Download, LayoutList, Columns3, FileSpreadsheet } from 'lucide-react';
 import { exportUrl, fmtDate } from '../api';
 import { useApi, Spinner, Empty, Button, PageHeader, Select, StatusBadge, Tabs, Badge } from '../components/ui';
 import { CandidateForm, useMasters } from '../components/forms';
@@ -59,8 +59,7 @@ export default function Candidates() {
       <PageHeader title="Outward – Candidates" subtitle="Every candidate from every source, with their current step. Duplicate mobiles are flagged automatically."
         actions={<>
           <a href={exportUrl('candidates')}><Button variant="secondary" icon={Download}>Export</Button></a>
-          <Button variant="secondary" icon={FileSpreadsheet} onClick={() => setModal('import')}>Import Excel</Button>
-          <Button variant="secondary" icon={Upload} onClick={() => setModal('resumes')}>Upload resumes</Button>
+          <Button variant="secondary" icon={FileSpreadsheet} onClick={() => setModal('import')}>Import candidates</Button>
           <Button icon={Plus} onClick={() => setOpen(true)}>Add candidate</Button>
         </>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -102,8 +101,8 @@ export default function Candidates() {
           {rows.length >= 500 && <div className="p-3 text-center text-xs text-slate-400">Showing latest 500 – use search or filters.</div>}
         </div>
       )}
-      {modal === 'import' && <ImportModal open onClose={() => setModal(null)} onDone={reload} />}
-      {modal === 'resumes' && <ResumeBulkModal open onClose={() => setModal(null)} onDone={reload} />}
+      {modal === 'import' && <ImportModal open onClose={() => setModal(null)} onDone={reload} onSwitch={() => setModal('resumes')} />}
+      {modal === 'resumes' && <ResumeBulkModal open onClose={() => setModal(null)} onDone={reload} onSwitch={() => setModal('import')} />}
       {open && <CandidateForm open onClose={() => setOpen(false)} onSaved={(r) => { reload(); if (r?.id) nav(`/candidates/${r.id}`); }} />}
     </div>
   );

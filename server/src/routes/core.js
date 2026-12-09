@@ -12,7 +12,7 @@ r.post('/auth/login', async (req, res) => {
   const id = String(email || '').trim();
   const digits = id.replace(/\D/g, '');
   const u = await get(`SELECT * FROM users WHERE lower(email)=lower(?) OR (? <> '' AND length(?) >= 10 AND substr(replace(phone,' ',''), -10) = substr(?, -10)) ORDER BY id LIMIT 1`, id, digits, digits, digits);
-  if (!u || !u.active || !checkPassword(password || '', u.password_hash)) return res.status(401).json({ error: 'Wrong email or password' });
+  if (!u || !u.active || !checkPassword(password || '', u.password_hash)) return res.status(401).json({ error: 'Wrong mobile number or password' });
   if (u.password_hash.startsWith('$2')) await run('UPDATE users SET password_hash=? WHERE id=?', hashPassword(password), u.id); // upgrade old hash
   res.json({ token: await signToken(u), user: { id: u.id, name: u.name, email: u.email, role: u.role } });
 });
@@ -31,16 +31,26 @@ r.post('/me/password', async (req, res) => {
 
 // ---- users ----
 r.get('/users', async (req, res) => res.json({ users: await all('SELECT id,name,email,phone,role,active,created_at FROM users ORDER BY name'), roles: ROLES }));
+const phone10 = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 r.post('/users', requireRole(), async (req, res) => {
-  const { name, email, phone, role, password } = req.body || {};
-  if (!name || !email || !ROLES[role]) return res.status(400).json({ error: 'Name, email and a valid role are required' });
+  const { name, role, password } = req.body || {};
+  const phone = phone10(req.body?.phone);
+  const email = String(req.body?.email || '').trim() || (phone ? `${phone}@epil.biz` : '');
+  if (!name || phone.length !== 10 || !ROLES[role]) return res.status(400).json({ error: 'Name, 10-digit mobile number and a valid role are required' });
+  if (await get("SELECT id FROM users WHERE substr(replace(phone,' ',''), -10)=?", phone)) return res.status(400).json({ error: 'This mobile number already has a login' });
   if (await get('SELECT id FROM users WHERE lower(email)=lower(?)', email)) return res.status(400).json({ error: 'Email already exists' });
   const x = await run('INSERT INTO users(name,email,phone,role,password_hash,created_at) VALUES(?,?,?,?,?,?)', name, email, phone, role, hashPassword(password || 'epil@123'), now());
   res.json({ id: Number(x.lastInsertRowid) });
 });
 r.put('/users/:id', requireRole(), async (req, res) => {
-  const { name, phone, role, active, password } = req.body || {};
-  await run('UPDATE users SET name=COALESCE(?,name), phone=COALESCE(?,phone), role=COALESCE(?,role), active=COALESCE(?,active) WHERE id=?', name, phone, role, active, req.params.id);
+  const { name, role, active, password } = req.body || {};
+  const phone = req.body?.phone ? phone10(req.body.phone) : null;
+  const email = String(req.body?.email || '').trim() || null;
+  if (phone && phone.length !== 10) return res.status(400).json({ error: 'Mobile number must be 10 digits' });
+  if (phone && await get("SELECT id FROM users WHERE substr(replace(phone,' ',''), -10)=? AND id<>?", phone, req.params.id)) return res.status(400).json({ error: 'This mobile number already has a login' });
+  if (email && await get('SELECT id FROM users WHERE lower(email)=lower(?) AND id<>?', email, req.params.id)) return res.status(400).json({ error: 'Email already exists' });
+  if (Number(req.params.id) === req.user.id && (active === 0 || (role && role !== 'admin'))) return res.status(400).json({ error: 'You cannot disable or demote your own login' });
+  await run('UPDATE users SET name=COALESCE(?,name), email=COALESCE(?,email), phone=COALESCE(?,phone), role=COALESCE(?,role), active=COALESCE(?,active) WHERE id=?', name, email, phone, role, active, req.params.id);
   if (password) await run('UPDATE users SET password_hash=? WHERE id=?', hashPassword(password), req.params.id);
   res.json({ ok: true });
 });

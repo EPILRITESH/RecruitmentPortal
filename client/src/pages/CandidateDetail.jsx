@@ -5,6 +5,7 @@ import { api, auth, fileUrl, fmtDate, relTime } from '../api';
 import { useApi, Spinner, Card, Button, StatusBadge, Badge, Field, ErrorBox, toast, Modal } from '../components/ui';
 import { StepTracker, TaskModal } from '../components/workflow';
 import MessageModal from '../components/MessageModal';
+import { INTERVIEW_FORM } from '../public/Apply';
 
 const FIELDS = [
   ['mobile', 'Mobile'], ['email', 'Email'], ['source', 'Source'], ['consultancy_email', 'Consultancy email'], ['current_company', 'Current company'],
@@ -50,7 +51,7 @@ export default function CandidateDetail() {
   };
 
   const pending = data.steps.find((s) => s.instance?.state === 'pending');
-  const templateFor = { S05: 'interest', S06: 'apply_form', S07: 'interview', S11: 'selection' }[pending?.code] || '';
+  const templateFor = { S05: 'interest', S06: 'apply_form', S07: 'interview', S12: 'selection' }[pending?.code] || '';
 
   return (
     <div className="space-y-5">
@@ -110,6 +111,30 @@ export default function CandidateDetail() {
             )}
           </Card>
 
+          {c.form_data && (() => {
+            const a = JSON.parse(c.form_data);
+            return (
+              <Card title={`Interview form (filled ${fmtDate(c.form_at)})`}>
+                <div className="space-y-4">
+                  {INTERVIEW_FORM.filter((sec) => sec.fields.some(([k]) => a[k])).map((sec) => (
+                    <div key={sec.title}>
+                      <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-indigo-700">{sec.title}</div>
+                      <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">
+                        {sec.fields.filter(([k]) => a[k]).map(([k, label]) => (
+                          <div key={k}><dt className="text-xs text-slate-400">{label}</dt><dd className="whitespace-pre-wrap text-slate-700">{a[k]}</dd></div>
+                        ))}
+                      </dl>
+                    </div>
+                  ))}
+                  <div className="flex flex-wrap gap-3 text-sm">
+                    {a.typing_file && <a className="link flex items-center gap-1.5" href={fileUrl(a.typing_file)} target="_blank" rel="noreferrer"><FileText className="h-4 w-4" />Typing test screenshot</a>}
+                    {a.disc_file && <a className="link flex items-center gap-1.5" href={fileUrl(a.disc_file)} target="_blank" rel="noreferrer"><FileText className="h-4 w-4" />DISC test PDF</a>}
+                  </div>
+                </div>
+              </Card>
+            );
+          })()}
+
           <Card title="Messages" bodyClass="p-0">
             {!data.messages.length ? <p className="p-4 text-sm text-slate-400">No messages yet.</p> : (
               <ul className="divide-y divide-slate-100">
@@ -155,10 +180,10 @@ export default function CandidateDetail() {
               {c.resume_path && <a className="link flex items-center gap-2" href={fileUrl(c.resume_path)} target="_blank" rel="noreferrer"><FileText className="h-4 w-4" />View uploaded resume</a>}
               {c.resume_url && <a className="link flex items-center gap-2" href={c.resume_url} target="_blank" rel="noreferrer"><Link2 className="h-4 w-4" />Resume link (Drive)</a>}
               <label className="flex cursor-pointer items-center gap-2 text-slate-600 hover:text-indigo-600"><Upload className="h-4 w-4" />Upload new resume<input type="file" className="hidden" onChange={(e) => e.target.files[0] && uploadResume(e.target.files[0])} /></label>
-              <Field label="Candidate's self-fill form (Step 6 completes automatically)" className="pt-2">
+              <Field label="Interview form link (Step 6 completes automatically when filled)" className="pt-2">
                 <div className="flex gap-1"><input className="input text-xs" readOnly value={applyLink} /><Button size="sm" variant="secondary" icon={Copy} onClick={() => { navigator.clipboard.writeText(applyLink); toast('Link copied'); }} /></div>
               </Field>
-              <Button size="sm" variant="whatsapp" icon={MessageCircle} onClick={() => setMsg('apply_form')}>Send form link on WhatsApp</Button>
+              <Button size="sm" variant="whatsapp" icon={MessageCircle} onClick={() => setMsg('apply_form')}>Send interview form link on WhatsApp</Button>
             </div>
           </Card>
           <Card title="Timeline" bodyClass="p-0">

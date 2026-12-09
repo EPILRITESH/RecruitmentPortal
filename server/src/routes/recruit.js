@@ -10,6 +10,7 @@ import { generateJD, parseCV, draftMessage, askAssistant } from '../ai.js';
 import { fillTemplate, candidateVars, sendWhatsApp, sendEmail } from '../notify.js';
 import { saveUpload } from '../storage.js';
 import { dashboardData } from './reports.js';
+import { findJD } from './jd.js';
 
 // Files are kept in memory, then saved to R2 (Cloudflare) or ./uploads (Node) by saveUpload()
 export const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -20,8 +21,8 @@ r.use(requireAuth);
 
 // ======================= TASKS (to-do machine) =======================
 r.get('/tasks', async (req, res) => {
-  const { scope = 'mine', when = 'due', stage, q } = req.query;
-  res.json(await listTasks({ user: req.user, scope, when, stage, q }));
+  const { scope = 'mine', when = 'due', stage, q, from, to } = req.query;
+  res.json(await listTasks({ user: req.user, scope, when, stage, q, from, to }));
 });
 r.get('/tasks/summary', async (req, res) => {
   const mine = await listTasks({ user: req.user, scope: 'mine', when: 'all' });
@@ -61,11 +62,15 @@ r.get('/requirements', async (req, res) => {
 r.post('/requirements', async (req, res) => {
   const b = req.body || {};
   if (!b.company || !b.designation || !b.requirement_by) throw httpError(400, 'Company, designation and requirement by are required');
+  if (!b.salary_range) throw httpError(400, 'Salary range is required');
   const code = await nextCode('requirements', 'IN', 166);
+  // the rest of the details come from the JD library (same company + profile)
+  const jd = b.jd_id ? await get('SELECT * FROM jds WHERE id=? AND active=1', b.jd_id) : await findJD(b.company, b.designation);
   const x = await run(`INSERT INTO requirements(code, request_date, company, designation, department, salary_range, openings, requirement_by, priority, target_date,
-                 experience, qualification, skills, location, notes, created_by, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    code, b.request_date || now().slice(0, 10), b.company, b.designation.trim(), b.department, b.salary_range, Number(b.openings) || 1, b.requirement_by,
-    b.priority || 'Normal', b.target_date, b.experience, b.qualification, b.skills, b.location, b.notes, req.user.id, now());
+                 experience, qualification, skills, location, notes, jd_id, jd_text, jd_status, created_by, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    code, b.request_date || now().slice(0, 10), b.company, b.designation.trim().toUpperCase(), b.department || jd?.department || null, b.salary_range, Number(b.openings) || 1, b.requirement_by,
+    b.priority || 'Normal', b.target_date, b.experience || jd?.experience || null, b.qualification || jd?.qualification || null, b.skills || jd?.skills || null,
+    b.location, b.notes, jd?.id || null, jd?.jd_text || null, jd ? 'Approved' : 'Draft', req.user.id, now());
   const id = Number(x.lastInsertRowid);
   await run(`INSERT INTO masters(type,name) VALUES('designation',?) ON CONFLICT DO NOTHING`, b.designation.trim().toUpperCase());
   await startWorkflow('requirement', id);
@@ -79,6 +84,7 @@ r.get('/requirements/:id', async (req, res) => {
   if (!reqm) throw httpError(404, 'Requirement not found');
   res.json({
     requirement: reqm,
+    jd: reqm.jd_id ? await get('SELECT * FROM jds WHERE id=?', reqm.jd_id) : await findJD(reqm.company, reqm.designation),
     steps: await tracker('requirement', reqm.id),
     candidates: await all('SELECT id, code, name, mobile, source, stage, status, ai_score, interview_at, created_at FROM candidates WHERE requirement_id=? ORDER BY id DESC', reqm.id),
     activity: await all(`SELECT a.*, u.name AS user_name FROM activity a LEFT JOIN users u ON u.id=a.user_id WHERE entity_type='requirement' AND entity_id=? ORDER BY a.id DESC LIMIT 50`, reqm.id),
@@ -88,15 +94,19 @@ r.get('/requirements/:id', async (req, res) => {
 
 r.put('/requirements/:id', async (req, res) => {
   const b = req.body || {};
-  const cols = ['company', 'designation', 'department', 'salary_range', 'openings', 'requirement_by', 'priority', 'target_date', 'experience', 'qualification', 'skills', 'location', 'notes', 'jd_text', 'jd_status', 'status'];
+  const cols = ['request_date', 'company', 'designation', 'department', 'salary_range', 'openings', 'requirement_by', 'priority', 'target_date', 'experience', 'qualification', 'skills', 'location', 'notes', 'jd_id', 'jd_text', 'jd_status', 'status'];
   const sets = cols.filter((c) => c in b);
   if (sets.length) await run(`UPDATE requirements SET ${sets.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...sets.map((c) => b[c]), req.params.id);
+  if (('company' in b || 'designation' in b) && !('jd_id' in b)) {
+    const cur = await get('SELECT company, designation FROM requirements WHERE id=?', req.params.id);
+    const jd = await findJD(cur.company, cur.designation);
+    if (jd) await run(`UPDATE requirements SET jd_id=?, jd_text=?, jd_status='Approved' WHERE id=?`, jd.id, jd.jd_text, req.params.id);
+  }
   if (b.status === 'Closed' || b.status === 'Cancelled') {
     await run('UPDATE requirements SET closed_at=? WHERE id=?', now(), req.params.id);
     await run(`UPDATE step_instances SET state='cancelled' WHERE entity_type='requirement' AND entity_id=? AND state='pending'`, req.params.id);
   }
   if (b.jd_status) await logActivity('requirement', Number(req.params.id), `JD ${b.jd_status}`, null, req.user.id);
-  if (b.jd_status === 'Approved') await autoCompleteStep('requirement', Number(req.params.id), 'S01', 'Done', 'Auto: JD approved', req.user);
   if (b.status) await logActivity('requirement', Number(req.params.id), `Status → ${b.status}`, b.remark, req.user.id);
   res.json({ ok: true });
 });
@@ -124,6 +134,8 @@ r.get('/candidates', async (req, res) => {
     FROM candidates c LEFT JOIN requirements r ON r.id=c.requirement_id WHERE ${where.join(' AND ')} ORDER BY c.id DESC LIMIT ?`, ...p, Number(limit)));
 });
 
+r.get('/candidates/next-sr', async (req, res) => res.json({ sr_no: (await nextCode('candidates', 'OUT', 2891)).split('-')[1] }));
+
 r.get('/candidates/check-duplicate', async (req, res) => {
   const m = normMobile(req.query.mobile);
   if (m.length < 10) return res.json([]);
@@ -139,7 +151,8 @@ r.post('/candidates/parse-cv', memUpload.single('resume'), async (req, res) => {
 
 r.post('/candidates', upload.single('resume'), async (req, res) => {
   const b = req.body || {};
-  if (!b.name || !b.mobile || !b.source) throw httpError(400, 'Name, mobile and source are required');
+  if (!b.name || !b.mobile || !b.source) throw httpError(400, 'Name, mobile and candidate from are required');
+  if ((b.channel || 'manual') === 'manual' && !req.file && !b.resume_url) throw httpError(400, 'Attach the resume');
   const resume_path = await saveUpload(req.file);
   const out = await createCandidate(b, { user: req.user, channel: b.channel || 'manual', force: b.force === '1' || b.force === true, resume_path });
   if (out.duplicate) throw httpError(409, `Duplicate: this mobile is already added for this requirement (${out.existing.code}, ${out.existing.status})`);

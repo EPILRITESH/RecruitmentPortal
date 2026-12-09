@@ -4,7 +4,9 @@ import { Toaster } from './components/ui';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
-import Tasks from './pages/Tasks';
+import Looker from './pages/Looker';
+import Rescue from './pages/Rescue';
+import JDLibrary from './pages/JDLibrary';
 import Requirements from './pages/Requirements';
 import RequirementDetail from './pages/RequirementDetail';
 import Candidates from './pages/Candidates';
@@ -34,7 +36,10 @@ export default function App() {
         <Route path="/feedback/:token" element={<Feedback />} />
         <Route element={<Private><Layout /></Private>}>
           <Route path="/" element={<Dashboard />} />
-          <Route path="/tasks" element={<Tasks />} />
+          <Route path="/looker" element={<Looker />} />
+          <Route path="/tasks" element={<Navigate to="/looker" replace />} />
+          <Route path="/rescue" element={<Rescue />} />
+          <Route path="/jd" element={<JDLibrary />} />
           <Route path="/requirements" element={<Requirements />} />
           <Route path="/requirements/:id" element={<RequirementDetail />} />
           <Route path="/candidates" element={<Candidates />} />
@@ -45,7 +50,8 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="/guide" element={<ProcessGuide />} />
           <Route path="/mis" element={<Navigate to="/" replace />} />
-          <Route path="/plan-actual" element={<PlanActual />} />
+          <Route path="/fms" element={<PlanActual />} />
+          <Route path="/plan-actual" element={<Navigate to="/fms" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

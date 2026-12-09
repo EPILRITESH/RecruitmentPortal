@@ -13,68 +13,72 @@ import { runAutomations } from './automation.js';
 const OK = (label = 'Done') => ({ value: label, label, color: 'green' });
 
 export const STEP_DEFS = [
-  // ---------------- INWARD (per requirement) ----------------
-  { code: 'S01', no: 1, stage: 'inward', name: 'Checklist Updated & JD Prepared (HOD approval)', short_name: 'JD / Checklist', doer_role: 'recruiter', how: 'Portal – JD Generator', tat_days: 0,
+  // ---------------- INWARD (per requirement) – Step 1 to 3 ----------------
+  { code: 'S01', no: 1, stage: 'inward', name: 'Checklist Updated', short_name: 'Checklist Updated', doer_role: 'recruiter', how: 'Portal – Inward', tat_days: 1,
     options: [OK('Done')] },
-  { code: 'S02', no: 2, stage: 'inward', name: 'Enquiry Posted on Job Portals', short_name: 'Enquiry Posted', doer_role: 'recruiter', how: 'Work India / Apna / LinkedIn / Consultancy', tat_days: 3,
+  { code: 'S02', no: 2, stage: 'inward', name: 'Enquiry Posted (Job Posting)', short_name: 'Job Posted', doer_role: 'recruiter', how: 'Work India / Apna / LinkedIn / Consultancy', tat_days: 6,
     options: [OK('Posted')], fields: [{ key: 'portals', label: 'Posted on (portals)', type: 'text' }] },
   { code: 'S03', no: 3, stage: 'inward', name: 'PC Verification (Inward)', short_name: 'PC Verify – Inward', doer_role: 'pc', how: 'Portal checklist', tat_days: 1,
     options: [OK('Verified'), { value: 'Issue Found', label: 'Issue Found', color: 'amber' }] },
 
-  // ---------------- OUTWARD (per candidate) ----------------
-  { code: 'S04', no: 4, stage: 'outward', name: 'Screening', short_name: 'Screening', doer_role: 'recruiter', how: 'Phone / AI Screening', tat_days: 0,
+  // ---------------- OUTWARD (per candidate) – Step 4 to 14 ----------------
+  { code: 'S04', no: 4, stage: 'outward', name: 'Screening', short_name: 'Screening', doer_role: 'recruiter', how: 'Manual / AI screening', tat_days: 0,
     options: [{ value: 'Accepted', label: 'Accepted', color: 'green' }, { value: 'Rejected', label: 'Rejected', color: 'red', outcome: 'reject' }] },
-  { code: 'S05', no: 5, stage: 'outward', name: 'Interested or Not', short_name: 'Interested?', doer_role: 'recruiter', how: 'Call / WhatsApp', tat_days: 3,
-    options: [{ value: 'Interested', label: 'Interested', color: 'green' }, { value: 'Not Interested', label: 'Not Interested', color: 'red', outcome: 'drop' }] },
-  { code: 'S06', no: 6, stage: 'outward', name: 'Application Form Filled / Resume Attached', short_name: 'Form Filled', doer_role: 'recruiter', how: 'Candidate self-form link (auto)', tat_days: 4,
-    options: [{ value: 'Form Filled', label: 'Form Filled', color: 'green' }, { value: 'Not Filled', label: 'Not Filled – Drop', color: 'red', outcome: 'drop' }],
+  { code: 'S05', no: 5, stage: 'outward', name: 'Interested or Not (call / WhatsApp + mock interview)', short_name: 'Interested?', doer_role: 'recruiter', how: 'Call / WhatsApp', tat_days: 3,
+    options: [{ value: 'Interested', label: 'Interested', color: 'green' }, { value: 'Rejected', label: 'Rejected', color: 'red', outcome: 'reject' }] },
+  { code: 'S06', no: 6, stage: 'outward', name: 'Interview Form Filled / Resume Attached', short_name: 'Form Filled', doer_role: 'recruiter', how: 'Interview form link (from portal)', tat_days: 4,
+    options: [{ value: 'Form Filled', label: 'Filled', color: 'green' }, { value: 'Not Filled', label: 'Not Filled', color: 'red', outcome: 'drop' }],
     fields: [{ key: 'interview_at', label: 'Interview date & time (sends invite)', type: 'datetime-local' }] },
-  { code: 'S07', no: 7, stage: 'outward', name: 'Interview Scheduled – Come or Not', short_name: 'Came for Interview?', doer_role: 'recruiter', how: 'WhatsApp reminder + call', tat_days: 2,
-    options: [{ value: 'Came', label: 'Came', color: 'green' }, { value: 'Rescheduled', label: 'Rescheduled', color: 'amber', outcome: 'replan' }, { value: 'Not Came', label: 'Did not come', color: 'red', outcome: 'drop' }],
+  { code: 'S07', no: 7, stage: 'outward', name: 'Interview – Come or Not', short_name: 'Came for Interview?', doer_role: 'recruiter', how: 'WhatsApp reminder + call', tat_days: 2,
+    options: [{ value: 'Came', label: 'Came', color: 'green' }, { value: 'Rescheduled', label: 'Rescheduled', color: 'amber', outcome: 'replan' }, { value: 'Not Came', label: 'Not Came', color: 'red', outcome: 'drop' }],
     fields: [{ key: 'interview_at', label: 'Interview date & time', type: 'datetime-local' }, { key: 'interviewer', label: 'Interviewer', type: 'text' }] },
-  { code: 'S08', no: 8, stage: 'outward', name: 'Interview Result', short_name: 'Interview Result', doer_role: 'recruiter', how: 'Interviewer feedback form', tat_days: 10,
-    options: [{ value: 'Selected', label: 'Selected', color: 'green', next: 'S11' }, { value: 'Hold', label: 'Hold → Ritesh Sir', color: 'amber', next: 'S09' },
+  { code: 'S08', no: 8, stage: 'outward', name: 'Interview Result', short_name: 'Interview Result', doer_role: 'recruiter', how: 'Interviewer feedback', tat_days: 1,
+    options: [{ value: 'Selected', label: 'Selected', color: 'green', outcome: 'selected', next: 'S12' }, { value: 'Hold', label: 'Hold', color: 'amber', next: 'S09' },
       { value: 'Rejected', label: 'Rejected', color: 'red', outcome: 'reject' }, { value: 'Future Hold', label: 'Future Hold', color: 'slate', outcome: 'future_hold' }],
     fields: [{ key: 'rating', label: 'Interviewer rating (1-5)', type: 'number' }] },
-  { code: 'S09', no: 9, stage: 'outward', name: 'Hold – Decision by Ritesh Sir', short_name: 'Hold Decision', doer_role: 'approver', how: 'Approval in portal', tat_days: 15, optional: 1,
-    options: [{ value: '2nd Interview', label: 'Call for 2nd Interview', color: 'amber', next: 'S10' }, { value: 'Select', label: 'Select', color: 'green', next: 'S11' },
-      { value: 'Reject', label: 'Reject', color: 'red', outcome: 'reject' }] },
-  { code: 'S10', no: 10, stage: 'outward', name: '2nd Interview (Hold)', short_name: '2nd Interview', doer_role: 'recruiter', how: 'Interview', tat_days: 15, optional: 1,
-    options: [{ value: 'Selected', label: 'Selected', color: 'green', next: 'S11' }, { value: 'Rejected', label: 'Rejected', color: 'red', outcome: 'reject' }] },
-  { code: 'S11', no: 11, stage: 'outward', name: 'Final Select or Reject', short_name: 'Final Decision', doer_role: 'recruiter', how: 'Portal', tat_days: 6,
-    options: [{ value: 'Selected', label: 'Final Selected', color: 'green', outcome: 'select' }, { value: 'Rejected', label: 'Rejected', color: 'red', outcome: 'reject' }],
-    fields: [{ key: 'joining_date', label: 'Joining date', type: 'date', requiredFor: 'Selected' }, { key: 'offered_salary', label: 'Offered salary', type: 'text' }] },
-  { code: 'S12', no: 12, stage: 'outward', name: 'Selection Email to Consultancy', short_name: 'Email Consultancy', doer_role: 'recruiter', how: 'Auto email', tat_days: 1,
+  { code: 'S09', no: 9, stage: 'outward', name: 'If Hold – Ask Ritesh Sir (HR / MD) for Status', short_name: 'Hold Follow-up', doer_role: 'recruiter', how: 'Follow-up with Ritesh Sir', tat_days: 4, optional: 1,
+    options: [{ value: '2nd Interview', label: 'Call for 2nd Interview', color: 'amber', next: 'S10' }, { value: 'Decide', label: 'Decided – go to Final Result', color: 'green', next: 'S11' },
+      { value: 'Still Hold', label: 'Still on Hold – follow up again', color: 'slate', outcome: 'replan' }] },
+  { code: 'S10', no: 10, stage: 'outward', name: '2nd Interview (Hold)', short_name: '2nd Interview', doer_role: 'recruiter', how: 'Interview', tat_days: 3, optional: 1,
+    options: [{ value: 'Done', label: '2nd Interview Done', color: 'green', next: 'S11' }, { value: 'Not Came', label: 'Not Came', color: 'red', outcome: 'drop' }],
+    fields: [{ key: 'interview_at', label: '2nd interview date & time', type: 'datetime-local' }] },
+  { code: 'S11', no: 11, stage: 'outward', name: 'Final Select or Reject (Hold)', short_name: 'Final Result', doer_role: 'recruiter', how: 'Portal', tat_days: 1, optional: 1,
+    options: [{ value: 'Selected', label: 'Final Selected', color: 'green', outcome: 'selected', next: 'S12' }, { value: 'Rejected', label: 'Rejected', color: 'red', outcome: 'reject' }],
+    fields: [{ key: 'offered_salary', label: 'Offered salary', type: 'text' }] },
+  { code: 'S12', no: 12, stage: 'outward', name: 'If Selected – Send Email to Consultancy & Candidate', short_name: 'Selection Mail', doer_role: 'recruiter', how: 'Auto email / WhatsApp', tat_days: 1,
     options: [OK('Sent'), { value: 'Not Applicable', label: 'Not Applicable (direct)', color: 'slate' }] },
-  { code: 'S13', no: 13, stage: 'outward', name: 'PC Verification (Outward)', short_name: 'PC Verify – Outward', doer_role: 'pc', how: 'Portal checklist', tat_days: 1,
+  { code: 'S13', no: 13, stage: 'outward', name: 'Joining Date', short_name: 'Joining Date', doer_role: 'recruiter', how: 'Portal', tat_days: 2,
+    options: [{ value: 'Date Fixed', label: 'Joining date fixed', color: 'green', outcome: 'onboard' }, { value: 'Not Joining', label: 'Not Joining', color: 'red', outcome: 'drop' }],
+    fields: [{ key: 'joining_date', label: 'Joining date', type: 'date', requiredFor: 'Date Fixed' }, { key: 'offered_salary', label: 'Offered salary', type: 'text' }] },
+  { code: 'S14', no: 14, stage: 'outward', name: 'PC Verification (Outward)', short_name: 'PC Verify – Outward', doer_role: 'pc', how: 'Portal checklist', tat_days: 1,
     options: [OK('Verified'), { value: 'Issue Found', label: 'Issue Found', color: 'amber' }] },
 
-  // ---------------- ONBOARDING (anchored to joining date: tat = days from joining) ----------------
-  { code: 'S14', no: 14, stage: 'onboarding', name: 'Pre-Onboarding (call, documents list, seat ready)', short_name: 'Pre-Onboarding', doer_role: 'hr', how: 'Checklist', tat_days: -2, anchor: 'joining',
+  // ---------------- ONBOARDING – Step 15 to 27 (tat = days from joining date) ----------------
+  { code: 'S15', no: 15, stage: 'onboarding', name: 'Pre Onboarding', short_name: 'Pre Onboarding', doer_role: 'hr', how: 'Checklist', tat_days: -2, anchor: 'joining',
     options: [OK('Done')] },
-  { code: 'S15', no: 15, stage: 'onboarding', name: 'Day 1 – Joined? Orientation / Induction / HR Overview', short_name: 'Day 1 Joining', doer_role: 'hr', how: 'Checklist', tat_days: 0, anchor: 'joining',
+  { code: 'S16', no: 16, stage: 'onboarding', name: 'Day 1 Orientation / Induction / HR Overview', short_name: 'Day 1 Orientation', doer_role: 'hr', how: 'Checklist', tat_days: 2, anchor: 'joining',
     options: [{ value: 'Joined', label: 'Joined & Inducted', color: 'green', outcome: 'joined' }, { value: 'Not Joined', label: 'Did not join', color: 'red', outcome: 'not_joined' }] },
-  { code: 'S16', no: 16, stage: 'onboarding', name: 'Joining Form & Documentation', short_name: 'Joining Docs', doer_role: 'hr', how: 'Checklist', tat_days: 2, anchor: 'joining',
+  { code: 'S17', no: 17, stage: 'onboarding', name: 'Training', short_name: 'Training', doer_role: 'hr', how: 'Buddy + HOD', tat_days: 6, anchor: 'joining',
     options: [OK('Done')] },
-  { code: 'S17', no: 17, stage: 'onboarding', name: 'Company Accessories Provided (desk, ID, SIM, laptop)', short_name: 'Accessories', doer_role: 'hr', how: 'Checklist', tat_days: 2, anchor: 'joining',
-    options: [OK('Done'), { value: 'Not Required', label: 'Not Required', color: 'slate' }] },
-  { code: 'S18', no: 18, stage: 'onboarding', name: 'Training', short_name: 'Training', doer_role: 'hr', how: 'Buddy + HOD', tat_days: 6, anchor: 'joining',
+  { code: 'S18', no: 18, stage: 'onboarding', name: "Joining Form & Documentation & Company's Accessories Provided", short_name: 'Joining Docs & Accessories', doer_role: 'hr', how: 'Checklist', tat_days: 6, anchor: 'joining',
     options: [OK('Done')] },
-  { code: 'S19', no: 19, stage: 'onboarding', name: '6-Day Follow-up', short_name: '6-Day Follow-up', doer_role: 'hr', how: 'Call / Meeting', tat_days: 6, anchor: 'joining',
+  { code: 'S19', no: 19, stage: 'onboarding', name: '6 Day Follow-up', short_name: '6 Day Follow-up', doer_role: 'hr', how: 'Call / Meeting', tat_days: 6, anchor: 'joining',
     options: [{ value: 'Working', label: 'Working fine', color: 'green' }, { value: 'Left', label: 'Left', color: 'red', outcome: 'left' }] },
-  { code: 'S20', no: 20, stage: 'onboarding', name: 'Candidate Feedback Form', short_name: 'Feedback Form', doer_role: 'hr', how: 'Feedback link', tat_days: 7, anchor: 'joining',
+  { code: 'S20', no: 20, stage: 'onboarding', name: 'Candidate Feedback Form Fill or Not', short_name: 'Feedback Form', doer_role: 'hr', how: 'Feedback link', tat_days: 7, anchor: 'joining',
     options: [OK('Filled'), { value: 'Not Filled', label: 'Not Filled', color: 'amber' }] },
-  { code: 'S21', no: 21, stage: 'onboarding', name: 'MIS Scoring Added', short_name: 'MIS Scoring', doer_role: 'ea', how: 'MIS', tat_days: 8, anchor: 'joining',
+  { code: 'S21', no: 21, stage: 'onboarding', name: 'MIS Scoring Add', short_name: 'MIS Scoring', doer_role: 'ea', how: 'MIS', tat_days: 8, anchor: 'joining',
     options: [OK('Done')] },
-  { code: 'S22', no: 22, stage: 'onboarding', name: 'Placement Agency Payment', short_name: 'Agency Payment', doer_role: 'accounts', how: 'Accounts', tat_days: 75, anchor: 'joining',
+  { code: 'S22', no: 22, stage: 'onboarding', name: 'Placement Agency Payment', short_name: 'Agency Payment', doer_role: 'hr', how: 'Accounts', tat_days: 75, anchor: 'joining',
     options: [OK('Paid'), { value: 'Not Applicable', label: 'Not Applicable', color: 'slate' }], fields: [{ key: 'amount', label: 'Amount paid (₹)', type: 'number' }] },
-  { code: 'S23', no: 23, stage: 'onboarding', name: '30-Day Follow-up (still working?)', short_name: '30-Day Check', doer_role: 'hr', how: 'Call / HOD', tat_days: 30, anchor: 'joining',
-    options: [{ value: 'Working', label: 'Working', color: 'green' }, { value: 'Left', label: 'Left', color: 'red', outcome: 'left' }] },
-  { code: 'S24', no: 24, stage: 'onboarding', name: '60-Day Follow-up (still working?)', short_name: '60-Day Check', doer_role: 'hr', how: 'Call / HOD', tat_days: 60, anchor: 'joining',
-    options: [{ value: 'Working', label: 'Working', color: 'green' }, { value: 'Left', label: 'Left', color: 'red', outcome: 'left' }] },
-  { code: 'S25', no: 25, stage: 'onboarding', name: '90-Day Follow-up (retained?)', short_name: '90-Day Check', doer_role: 'hr', how: 'Call / HOD', tat_days: 90, anchor: 'joining',
+  { code: 'S23', no: 23, stage: 'onboarding', name: '90 Days Follow-up (candidate is there or not)', short_name: '90 Days Check', doer_role: 'hr', how: 'Call / HOD', tat_days: 90, anchor: 'joining',
     options: [{ value: 'Working', label: 'Retained', color: 'green', outcome: 'retained' }, { value: 'Left', label: 'Left', color: 'red', outcome: 'left' }] },
-  { code: 'S26', no: 26, stage: 'onboarding', name: 'PC Verification (Onboarding)', short_name: 'PC Verify – Onboarding', doer_role: 'pc', how: 'Portal checklist', tat_days: 91, anchor: 'joining',
+  { code: 'S24', no: 24, stage: 'onboarding', name: 'Staff Onboarding', short_name: 'Staff Onboarding', doer_role: 'accounts', how: 'Checklist', tat_days: 15, anchor: 'joining',
+    options: [OK('Done')] },
+  { code: 'S25', no: 25, stage: 'onboarding', name: '30 Days Follow-up (candidate is there or not)', short_name: '30 Days Check', doer_role: 'hr', how: 'Call / HOD', tat_days: 30, anchor: 'joining',
+    options: [{ value: 'Working', label: 'Working', color: 'green' }, { value: 'Left', label: 'Left', color: 'red', outcome: 'left' }] },
+  { code: 'S26', no: 26, stage: 'onboarding', name: '60 Days Follow-up (candidate is there or not)', short_name: '60 Days Check', doer_role: 'hr', how: 'Call / HOD', tat_days: 60, anchor: 'joining',
+    options: [{ value: 'Working', label: 'Working', color: 'green' }, { value: 'Left', label: 'Left', color: 'red', outcome: 'left' }] },
+  { code: 'S27', no: 27, stage: 'onboarding', name: 'PC Verification (Onboarding)', short_name: 'PC Verify – Onboarding', doer_role: 'pc', how: 'Portal checklist', tat_days: 91, anchor: 'joining',
     options: [OK('Verified'), { value: 'Issue Found', label: 'Issue Found', color: 'amber' }] },
 ];
 
@@ -85,6 +89,41 @@ export async function seedSteps() {
       s.code, s.no, s.stage, s.name, s.short_name, s.doer_role, s.how, s.tat_days, s.anchor || 'prev',
       JSON.stringify(s.options), JSON.stringify(s.fields || []), s.optional || 0);
   }
+}
+
+/**
+ * One-time move to the 27-step list (Nov 2026 sheet): outward gets "Joining Date" as Step 13 and PC verification
+ * becomes Step 14; onboarding is renumbered 15-27 in the sheet's order. Existing records keep their history.
+ */
+export async function migrateStepsV2() {
+  if ((await setting('steps_v2', '')) === '1') return;
+  const old = await get(`SELECT name FROM steps WHERE code='S13'`);
+  if (old && /PC Verification/i.test(old.name)) {
+    // 1) park S13..S26 rows of step_instances on temporary step codes
+    await run(`INSERT OR IGNORE INTO steps(code,no,stage,name,short_name,doer_role,doer_user_id,how,tat_days,anchor,options,fields,optional,active)
+      SELECT 'T' || substr(code,2), no + 100, stage, name, short_name, doer_role, doer_user_id, how, tat_days, anchor, options, fields, optional, 0
+      FROM steps WHERE code BETWEEN 'S13' AND 'S26'`);
+    await run(`UPDATE step_instances SET step_code = 'T' || substr(step_code,2) WHERE step_code BETWEEN 'S13' AND 'S26'`);
+    // 2) the new definitions
+    for (const d of STEP_DEFS) {
+      await run(`INSERT INTO steps(code,no,stage,name,short_name,doer_role,how,tat_days,anchor,options,fields,optional)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(code) DO UPDATE SET no=excluded.no, stage=excluded.stage, name=excluded.name, short_name=excluded.short_name,
+        doer_role=excluded.doer_role, how=excluded.how, tat_days=excluded.tat_days, anchor=excluded.anchor, options=excluded.options, fields=excluded.fields,
+        optional=excluded.optional, active=1, doer_user_id=CASE WHEN steps.code BETWEEN 'S13' AND 'S27' THEN NULL ELSE steps.doer_user_id END`,
+        d.code, d.no, d.stage, d.name, d.short_name, d.doer_role, d.how, d.tat_days, d.anchor || 'prev', JSON.stringify(d.options), JSON.stringify(d.fields || []), d.optional || 0);
+    }
+    // 3) old → new step numbers. Old 16 (joining docs) and 17 (accessories) are one step now (18).
+    const map = { T13: 'S14', T14: 'S15', T15: 'S16', T16: 'S18', T18: 'S17', T19: 'S19', T20: 'S20', T21: 'S21', T22: 'S22', T23: 'S25', T24: 'S26', T25: 'S23', T26: 'S27' };
+    for (const [from, to] of Object.entries(map)) await run('UPDATE step_instances SET step_code=? WHERE step_code=?', to, from);
+    await run(`DELETE FROM step_instances WHERE step_code='T17' AND EXISTS(SELECT 1 FROM step_instances x WHERE x.entity_type=step_instances.entity_type AND x.entity_id=step_instances.entity_id AND x.step_code='S18')`);
+    await run(`UPDATE step_instances SET step_code='S18' WHERE step_code='T17'`);
+    await run(`DELETE FROM steps WHERE code LIKE 'T%'`);
+    // 4) automation events follow the new numbers
+    await run(`UPDATE automations SET event='S16:Joined' WHERE event='S15:Joined'`);
+    await run(`INSERT OR IGNORE INTO automations(event,name,channel,recipient,template_key,complete_step,enabled)
+      SELECT 'S08:Selected', name, channel, recipient, template_key, complete_step, enabled FROM automations WHERE event='S11:Selected'`);
+  }
+  await run(`INSERT INTO settings(key,value) VALUES('steps_v2','1') ON CONFLICT(key) DO UPDATE SET value='1'`);
 }
 
 export async function getSteps(stage) {
@@ -198,7 +237,7 @@ export async function completeStep(instanceId, { result, remark, data = {} }, us
 
     // Rescheduled interview: keep the step open with a new planned date
     if (opt.outcome === 'replan') {
-      const when = data.interview_at ? parse(data.interview_at) : await addWorkingDays(nowWall(), 2);
+      const when = data.interview_at ? parse(data.interview_at) : await addWorkingDays(nowWall(), step.tat_days || 2);
       await run('UPDATE step_instances SET planned_at=?, remark=?, follow_ups=follow_ups+1, last_follow_up=? WHERE id=?', fmt(when), remark ?? null, now(), inst.id);
       await logActivity(entity_type, entity_id, `${step.short_name}: Rescheduled`, remark, user?.id);
       return get('SELECT * FROM step_instances WHERE id=?', inst.id);
@@ -226,7 +265,7 @@ export async function completeStep(instanceId, { result, remark, data = {} }, us
           const c = await get('SELECT interview_at FROM candidates WHERE id=?', entity_id);
           if (c?.interview_at) await run(`UPDATE step_instances SET planned_at=? WHERE entity_type='candidate' AND entity_id=? AND step_code='S07'`, c.interview_at, entity_id);
         }
-      } else if (entity_type === 'candidate' && step.code === 'S13') {
+      } else if (entity_type === 'candidate' && step.code === 'S14') {
         await run(`UPDATE candidates SET stage='Handed to Onboarding' WHERE id=?`, entity_id);
       }
     }
@@ -296,9 +335,14 @@ async function applyOutcome(step, opt, inst, data, user, remark) {
       await cancelPending(entity_type, entity_id);
       break;
     }
-    case 'select': {
+    case 'selected':
       await run(`UPDATE candidates SET status='Selected', stage='Selected' WHERE id=?`, entity_id);
-      await createOnboarding(entity_id, data.joining_date, user);
+      break;
+    case 'onboard': {
+      // Step 13: joining date fixed → onboarding record (steps 15-27 planned from the joining date)
+      await run(`UPDATE candidates SET status='Selected' WHERE id=? AND status='Active'`, entity_id);
+      const id = await createOnboarding(entity_id, data.joining_date, user);
+      if (data.joining_date) { await run('UPDATE onboardings SET joining_date=? WHERE id=?', data.joining_date, id); await replanOnboarding(id); }
       break;
     }
     case 'joined': {
@@ -323,7 +367,7 @@ async function applyOutcome(step, opt, inst, data, user, remark) {
       await run('UPDATE onboardings SET status=?, left_on=?, left_reason=? WHERE id=?', st, now(), remark ?? null, entity_id);
       await run('UPDATE candidates SET status=? WHERE id=?', st, onb.candidate_id);
       // keep payment + PC verification open, cancel the rest
-      await run(`UPDATE step_instances SET state='cancelled' WHERE entity_type='onboarding' AND entity_id=? AND state='pending' AND step_code NOT IN ('S22','S26')`, entity_id);
+      await run(`UPDATE step_instances SET state='cancelled' WHERE entity_type='onboarding' AND entity_id=? AND state='pending' AND step_code NOT IN ('S22','S27')`, entity_id);
       break;
     }
     case 'retained':
@@ -359,7 +403,7 @@ export async function replanOnboarding(onboarding_id) {
 // ---------------------------------------------------------------------------
 // Task list (replaces Studio-2.0 + Rescue Sheet)
 // ---------------------------------------------------------------------------
-export async function listTasks({ user, scope = 'mine', when = 'due', stage, q } = {}) {
+export async function listTasks({ user, scope = 'mine', when = 'due', stage, q, from, to } = {}) {
   const where = [`si.state='pending'`];
   const params = [];
   if (scope === 'mine' && user && user.role !== 'admin') {
@@ -371,9 +415,12 @@ export async function listTasks({ user, scope = 'mine', when = 'due', stage, q }
   if (when === 'due') { where.push('si.planned_at <= ?'); params.push(endToday); }
   if (when === 'overdue') { where.push('si.planned_at < ?'); params.push(now()); }
   if (when === 'upcoming') { where.push('si.planned_at > ?'); params.push(endToday); }
+  if (from) { where.push('si.planned_at >= ?'); params.push(`${from} 00:00:00`); }
+  if (to) { where.push('si.planned_at <= ?'); params.push(`${to} 23:59:59`); }
 
   const rows = await all(`
-    SELECT si.*, s.name AS step_name, s.short_name, s.stage, s.doer_role, s.doer_user_id, s.options, s.fields, s.no,
+    SELECT si.*, s.name AS step_name, s.short_name, s.stage, s.doer_role, s.doer_user_id, s.options, s.fields, s.no, s.how,
+      COALESCE(c.sr_no, oc.sr_no) AS sr_no, r.requirement_by, r.salary_range,
       u.name AS doer_name,
       COALESCE(r.code, c.code, o.code) AS record_code,
       COALESCE(r.designation || ' – ' || r.company, c.name, oc.name) AS title,

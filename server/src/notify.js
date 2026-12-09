@@ -6,8 +6,8 @@ import { smtpSend } from './smtp.js';
 export const DEFAULT_TEMPLATES = [
   { key: 'interest', name: 'Job opportunity – interested?', channel: 'whatsapp', subject: '',
     body: 'Hello {{name}}, this is {{recruiter}} from EPIL HR. We have an opening for *{{designation}}* at {{company}} (Salary: {{salary}}). Are you interested? Please reply YES / NO.' },
-  { key: 'apply_form', name: 'Send application form link', channel: 'whatsapp', subject: '',
-    body: 'Hello {{name}}, thank you for your interest in *{{designation}}* at {{company}}. Please fill this short form and attach your resume: {{apply_link}}' },
+  { key: 'apply_form', name: 'Send interview form link', channel: 'whatsapp', subject: '',
+    body: 'Hello {{name}}, thank you for your interest in *{{designation}}* at {{company}}. Please fill the interview form (with typing test screenshot and DISC test PDF) and attach your resume: {{apply_link}}' },
   { key: 'interview', name: 'Interview invitation', channel: 'whatsapp', subject: '',
     body: 'Hello {{name}}, your interview for *{{designation}}* at {{company}} is scheduled on *{{interview_at}}*. Please carry your resume and ID proof. Location: {{location}}. Reply OK to confirm.' },
   { key: 'interview_reminder', name: 'Interview reminder (1 day before)', channel: 'whatsapp', subject: '',

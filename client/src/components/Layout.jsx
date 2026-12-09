@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, ListChecks, ClipboardList, Users, UserCheck, Bot, Settings, BookOpen, LogOut, Menu, X, Globe, Table2,
+  LayoutDashboard, ListChecks, ClipboardList, FileText, Siren, Users, UserCheck, Bot, Settings, BookOpen, LogOut, Menu, X, Globe, Table2,
 } from 'lucide-react';
 import { api, auth, ROLE_LABEL } from '../api';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/tasks', label: 'My Tasks', icon: ListChecks, badge: 'tasks' },
-  { to: '/plan-actual', label: 'Plan vs Actual (FMS)', icon: Table2 },
+  { to: '/looker', label: 'Looker', icon: ListChecks, badge: 'tasks' },
+  { to: '/fms', label: 'FMS', icon: Table2 },
+  { to: '/rescue', label: 'Rescue Board', icon: Siren, badge: 'overdue' },
   { section: 'Recruitment' },
+  { to: '/jd', label: 'JD Library', icon: FileText },
   { to: '/requirements', label: 'Inward – Requirements', icon: ClipboardList },
   { to: '/candidates', label: 'Outward – Candidates', icon: Users },
   { to: '/onboarding', label: 'Onboarding', icon: UserCheck },

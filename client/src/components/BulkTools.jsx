@@ -42,7 +42,16 @@ function useOpenRequirements(open) {
   return reqs;
 }
 
-export function ImportModal({ open, onClose, onDone }) {
+function ImportSwitch({ value, onSwitch }) {
+  const tabs = [['excel', 'From Excel / CSV'], ['cv', 'From CVs (name, number, email read from CV)']];
+  return (
+    <div className="mb-4 inline-flex rounded-lg bg-slate-100 p-1 text-sm">
+      {tabs.map(([k, l]) => <button key={k} type="button" onClick={() => k !== value && onSwitch()} className={`rounded-md px-3 py-1.5 ${k === value ? 'bg-white font-medium shadow-sm' : 'text-slate-500'}`}>{l}</button>)}
+    </div>
+  );
+}
+
+export function ImportModal({ open, onClose, onDone, onSwitch }) {
   const { names } = useMasters();
   const reqs = useOpenRequirements(open);
   const [rows, setRows] = useState([]);
@@ -99,6 +108,7 @@ export function ImportModal({ open, onClose, onDone }) {
   return (
     <Modal open={open} onClose={onClose} wide title="Import candidates from Excel / CSV"
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={run} loading={busy} disabled={!mapped.length}>{progress ? `Importing ${progress}` : `Import ${mapped.length} candidates`}</Button></>}>
+      {onSwitch && <ImportSwitch value="excel" onSwitch={onSwitch} />}
       <p className="mb-3 text-sm text-slate-600">Download the applicants list from Apna / Work India / Naukri / LinkedIn as Excel or CSV and upload it here. Duplicates (same mobile + same job) are skipped and every new candidate gets screened automatically.</p>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="File (.xlsx / .csv)"><input type="file" accept=".xlsx,.csv" className="input" onChange={(e) => e.target.files[0] && load(e.target.files[0])} /></Field>
@@ -126,7 +136,7 @@ export function ImportModal({ open, onClose, onDone }) {
   );
 }
 
-export function ResumeBulkModal({ open, onClose, onDone }) {
+export function ResumeBulkModal({ open, onClose, onDone, onSwitch }) {
   const { names } = useMasters();
   const reqs = useOpenRequirements(open);
   const [files, setFiles] = useState([]);
@@ -153,9 +163,10 @@ export function ResumeBulkModal({ open, onClose, onDone }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} wide title="Upload many resumes"
+    <Modal open={open} onClose={onClose} wide title="Import candidates from CVs"
       footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button icon={Sparkles} onClick={run} loading={busy} disabled={!files.length || !source}>Read & add {files.length} resumes</Button></>}>
-      <p className="mb-3 text-sm text-slate-600">Select many resumes (PDF / photo). The CV Parser reads each one, creates the candidate and screening runs automatically. Works best with the AI key set in Settings.</p>
+      {onSwitch && <ImportSwitch value="cv" onSwitch={onSwitch} />}
+      <p className="mb-3 text-sm text-slate-600">Select many CVs (PDF / Word / photo). Name, mobile number and email are read from each CV and saved as a new candidate; screening runs automatically.</p>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Resumes"><input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" className="input" onChange={(e) => setFiles([...e.target.files])} /></Field>
         <Field label="Platform (source) *"><Select value={source} onChange={(e) => setSource(e.target.value)} placeholder="Select" options={names('source')} /></Field>

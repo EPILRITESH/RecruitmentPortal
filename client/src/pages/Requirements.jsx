@@ -17,7 +17,7 @@ export default function Requirements() {
 
   return (
     <div>
-      <PageHeader title="Inward – Requirements" subtitle="Vacancies raised by HODs. Each one runs Step 1 (JD) → Step 2 (Post) → Step 3 (PC verification)."
+      <PageHeader title="Inward – Requirements" subtitle="Vacancies raised by HODs. JD comes from the JD Library. Each one runs Step 1 (Checklist) → Step 2 (Job posting) → Step 3 (PC verification)."
         actions={<>
           <a href={exportUrl('requirements')}><Button variant="secondary" icon={Download}>Export</Button></a>
           <Button icon={Plus} onClick={() => setOpen(true)}>New requirement</Button>

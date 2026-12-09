@@ -2,7 +2,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { get, run, setting, setSetting } from './db.js';
-import { seedSteps, STEP_DEFS, repairStuckCandidates } from './workflow.js';
+import { seedSteps, STEP_DEFS, repairStuckCandidates, migrateStepsV2 } from './workflow.js';
 import { seedAutomations } from './automation.js';
 import { seedTemplates } from './notify.js';
 import { requireAuth } from './auth.js';
@@ -12,15 +12,18 @@ import coreRoutes from './routes/core.js';
 import recruitRoutes from './routes/recruit.js';
 import reportRoutes from './routes/reports.js';
 import jobRoutes, { seedPlatforms } from './routes/jobs.js';
+import jdRoutes from './routes/jd.js';
+import rescueRoutes from './routes/rescue.js';
 import misRoutes from './routes/mis.js';
 import publicRoutes from './routes/public.js';
 
-const SEED_VERSION = '4';
+const SEED_VERSION = '5';
 let ready = null;
 /** Seeding / upgrades (steps, templates, platforms, automations, default users). Runs once per process/isolate. */
 export function ensureReady() {
   ready ||= (async () => {
     if ((await setting('seed_version', '')) === SEED_VERSION) return;
+    await migrateStepsV2();
     await seedSteps();
     // keep step options / fields in line with the code (names, TAT and doers stay as edited in Settings)
     for (const s of STEP_DEFS) await run('UPDATE steps SET options=?, fields=? WHERE code=?', JSON.stringify(s.options), JSON.stringify(s.fields || []), s.code);
@@ -41,6 +44,10 @@ async function removeHRLeftovers() {
   await run(`DELETE FROM automations WHERE event LIKE 'leave.%' OR event LIKE 'payslip.%' OR event LIKE 'attendance.%' OR event IN ('cron.absent_digest','cron.missed_punch')`);
   await run(`DELETE FROM templates WHERE key IN ('leave_applied_email','leave_applied_wa','leave_decision_wa','leave_decision_email','payslip_wa','payslip_email','attendance_request_email','missed_punch_wa','absent_digest')`);
   await run(`UPDATE users SET active=0 WHERE role='employee'`);
+  // Step 6 is now the interview form
+  await run(`UPDATE templates SET name='Send interview form link', body=? WHERE key='apply_form' AND body=?`,
+    'Hello {{name}}, thank you for your interest in *{{designation}}* at {{company}}. Please fill the interview form (with typing test screenshot and DISC test PDF) and attach your resume: {{apply_link}}',
+    'Hello {{name}}, thank you for your interest in *{{designation}}* at {{company}}. Please fill this short form and attach your resume: {{apply_link}}');
 }
 
 export function createApp() {
@@ -76,6 +83,8 @@ export function createApp() {
   app.use('/api', reportRoutes);
   app.use('/api', misRoutes);
   app.use('/api', jobRoutes);
+  app.use('/api', jdRoutes);
+  app.use('/api', rescueRoutes);
   app.use('/api', recruitRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
   return app;

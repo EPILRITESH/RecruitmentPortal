@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Sparkles, Copy, Pencil, UserPlus, CheckCircle2, Send, MessageCircle } from 'lucide-react';
-import { api, auth, fmtDate, relTime } from '../api';
+import { Copy, Pencil, UserPlus, BookOpen, Plus, ShieldCheck, Bell } from 'lucide-react';
+import { api, fmtDate, relTime } from '../api';
 import { useApi, Spinner, Card, Button, StatusBadge, Badge, Empty, Select, toast, ErrorBox } from '../components/ui';
 import { StepTracker, TaskModal } from '../components/workflow';
 import { RequirementForm, CandidateForm } from '../components/forms';
 import JobPosting from '../components/JobPosting';
+import { JDForm, JDView } from './JDLibrary';
 
 export default function RequirementDetail() {
   const { id } = useParams();
@@ -13,29 +14,17 @@ export default function RequirementDetail() {
   const [task, setTask] = useState(null);
   const [edit, setEdit] = useState(false);
   const [addCand, setAddCand] = useState(false);
-  const [jd, setJd] = useState('');
-  const [post, setPost] = useState('');
-  const [gen, setGen] = useState(false);
-  const [jdErr, setJdErr] = useState(null);
+  const [jdForm, setJdForm] = useState(null);
+  const [jdView, setJdView] = useState(false);
 
-  useEffect(() => { if (data) setJd(data.requirement.jd_text || ''); }, [data]);
   if (error) return <ErrorBox error={error} />;
   if (loading && !data) return <Spinner />;
   const r = data.requirement;
-  const role = auth.user?.role;
-  const canApprove = ['admin', 'hod', 'approver'].includes(role);
-
-  const generate = async () => {
-    setGen(true); setJdErr(null);
-    try {
-      const out = await api(`/requirements/${id}/generate-jd`, { method: 'POST' });
-      setJd(out.text); setPost(out.job_post_short);
-      toast(out._mode !== 'offline' ? 'JD written by AI – review & save' : 'Template JD created (AI offline)');
-    } catch (e) { setJdErr(e.message); } finally { setGen(false); }
-  };
-  const saveJd = async (jd_status) => {
-    await api(`/requirements/${id}`, { method: 'PUT', body: { jd_text: jd, ...(jd_status ? { jd_status } : {}) } });
-    toast(jd_status ? `JD ${jd_status}` : 'JD saved'); reload();
+  const jd = data.jd;
+  const st = Object.fromEntries(data.steps.map((x) => [x.code, x.instance]));
+  const remind = async (inst, label) => {
+    await api(`/tasks/${inst.id}/follow-up`, { method: 'POST', body: { remark: `PC reminder: ${label}` } });
+    toast('Reminder logged'); reload();
   };
   const setStatus = async (status) => {
     const remark = status !== 'Open' ? prompt(`Reason for marking ${status}?`) : null;
@@ -67,27 +56,21 @@ export default function RequirementDetail() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
-          <Card title={<span>Job Description <Badge color={r.jd_status === 'Approved' ? 'green' : r.jd_status === 'Draft' ? 'slate' : 'amber'} className="ml-2">{r.jd_status}</Badge></span>}
-            actions={<Button size="sm" variant="secondary" icon={Sparkles} onClick={generate} loading={gen}>{jd ? 'Re-write with AI' : 'Generate JD with AI'}</Button>}>
-            <ErrorBox error={jdErr} />
-            <textarea className="input min-h-[260px] font-mono text-[13px] leading-relaxed" value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Click “Generate JD with AI” or write the JD here…" />
-            {post && (
-              <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-                <div className="mb-1 flex items-center justify-between text-xs font-semibold text-emerald-800">Short job post (Work India / Apna / WhatsApp)
-                  <span className="flex gap-1">
-                    <Button size="sm" variant="ghost" icon={Copy} onClick={() => copy(post)}>Copy</Button>
-                    <a href={`https://wa.me/?text=${encodeURIComponent(post)}`} target="_blank" rel="noreferrer"><Button size="sm" variant="ghost" icon={MessageCircle}>Share</Button></a>
-                  </span>
+          <Card title="Job Description (from JD Library)"
+            actions={jd ? <div className="flex gap-1">
+              <Button size="sm" variant="ghost" icon={Copy} onClick={() => copy(jd.jd_text)}>Copy</Button>
+              <Button size="sm" variant="secondary" icon={BookOpen} onClick={() => setJdView(true)}>View</Button>
+              <Button size="sm" variant="secondary" icon={Pencil} onClick={() => setJdForm(jd)}>Edit JD</Button>
+            </div> : <Button size="sm" icon={Plus} onClick={() => setJdForm({ company: r.company, profile: r.designation, department: r.department })}>Create JD</Button>}>
+            {jd ? (
+              <>
+                <div className="mb-2 flex flex-wrap gap-2 text-xs">
+                  <Badge color="green">{jd.profile}</Badge><Badge>{jd.company}</Badge>{jd.department && <Badge>{jd.department}</Badge>}
+                  {jd.experience && <Badge color="blue">{jd.experience}</Badge>}{jd.qualification && <Badge color="purple">{jd.qualification}</Badge>}
                 </div>
-                <pre className="whitespace-pre-wrap font-sans text-sm text-slate-700">{post}</pre>
-              </div>
-            )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => saveJd()}>Save draft</Button>
-              <Button size="sm" variant="secondary" icon={Copy} onClick={() => copy(jd)} disabled={!jd}>Copy JD</Button>
-              {r.jd_status !== 'Approved' && <Button size="sm" variant="secondary" icon={Send} onClick={() => saveJd('Sent for approval')} disabled={!jd}>Send to HOD for approval</Button>}
-              {canApprove && r.jd_status !== 'Approved' && <Button size="sm" variant="success" icon={CheckCircle2} onClick={() => saveJd('Approved')} disabled={!jd}>Approve JD</Button>}
-            </div>
+                <pre className="max-h-[300px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm leading-relaxed text-slate-700">{jd.jd_text}</pre>
+              </>
+            ) : <p className="text-sm text-slate-500">No JD in the library for <b>{r.designation}</b> ({r.company}) yet. Click “Create JD” – write it or let AI write it.</p>}
           </Card>
 
           <JobPosting requirement={r} onChange={reload} />
@@ -118,6 +101,23 @@ export default function RequirementDetail() {
 
         <div className="space-y-5">
           <Card title="Inward steps"><StepTracker steps={data.steps} onAction={setTask} /></Card>
+          <Card title={<span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-indigo-600" /> PC check (Step 3)</span>}>
+            <ul className="space-y-2 text-sm">
+              {[['S01', 'Step 1 – Checklist updated'], ['S02', 'Step 2 – Job posted']].map(([code, label]) => {
+                const i = st[code];
+                const late = i?.state === 'pending' && i.planned_at && new Date(i.planned_at.replace(' ', 'T')) < new Date();
+                return (
+                  <li key={code} className="flex items-center justify-between gap-2">
+                    <span>{label}</span>
+                    {i?.state === 'done' ? <Badge color={i.delay_hours > 0 ? 'amber' : 'green'}>{i.delay_hours > 0 ? `Done – ${Math.round(i.delay_hours)}h late` : 'Done on time'}</Badge>
+                      : late ? <span className="flex items-center gap-1"><Badge color="red">Overdue</Badge><Button size="sm" variant="ghost" icon={Bell} onClick={() => remind(i, label)}>Remind</Button></span>
+                        : <Badge color="amber">{i ? `Planned ${fmtDate(i.planned_at)}` : 'Not started'}</Badge>}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-2 text-xs text-slate-400">When both are done, PC marks Step 3 “Verified” from the step list above.</p>
+          </Card>
           <Card title="Details">
             <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
               {[['Salary', r.salary_range], ['Department', r.department], ['Experience', r.experience], ['Qualification', r.qualification], ['Location', r.location], ['Target date', fmtDate(r.target_date, false)], ['Skills', r.skills], ['Notes', r.notes]].map(([k, v]) => (
@@ -135,6 +135,8 @@ export default function RequirementDetail() {
 
       {task && <TaskModal task={{ ...task, title: `${r.designation} – ${r.company}`, record_code: r.code }} onClose={() => setTask(null)} onDone={reload} />}
       {edit && <RequirementForm open initial={r} onClose={() => setEdit(false)} onSaved={reload} />}
+      {jdForm && <JDForm initial={jdForm} onClose={() => setJdForm(null)} onSaved={reload} />}
+      {jdView && jd && <JDView jd={jd} onClose={() => setJdView(false)} onEdit={() => { setJdForm(jd); setJdView(false); }} />}
       {addCand && <CandidateForm open requirementId={r.id} onClose={() => setAddCand(false)} onSaved={reload} />}
     </div>
   );

@@ -150,18 +150,20 @@ function Users() {
   return (
     <Card title="Users & roles" actions={<Button size="sm" icon={Plus} onClick={() => setF({ role: 'recruiter' })}>Add user</Button>} bodyClass="p-0">
       <table className="w-full">
-        <thead><tr><th className="th">Name</th><th className="th">Email (login)</th><th className="th">Role</th><th className="th">Status</th><th className="th" /></tr></thead>
+        <thead><tr><th className="th">Name</th><th className="th">Mobile (login)</th><th className="th">Email</th><th className="th">Role</th><th className="th">Status</th><th className="th" /></tr></thead>
         <tbody>{data.users.map((u) => (
-          <tr key={u.id}><td className="td font-medium">{u.name}</td><td className="td text-sm">{u.email}</td><td className="td text-sm">{data.roles[u.role]}</td>
+          <tr key={u.id}><td className="td font-medium">{u.name}</td><td className="td text-sm font-medium">{u.phone || '—'}</td><td className="td text-sm text-slate-500">{u.email}</td><td className="td text-sm">{data.roles[u.role]}</td>
             <td className="td">{u.active ? <Badge color="green">active</Badge> : <Badge>disabled</Badge>}</td>
-            <td className="td text-right"><Button size="sm" variant="ghost" onClick={() => setF({ ...u })}>Edit</Button></td></tr>
+            <td className="td text-right"><Button size="sm" variant="ghost" onClick={() => setF({ ...u, password: '' })}>Edit</Button>
+              {u.active ? <Button size="sm" variant="ghost" onClick={async () => { if (!confirm(`Remove login for ${u.name}?`)) return; try { await api(`/users/${u.id}`, { method: 'PUT', body: { active: 0 } }); toast('Login removed'); reload(); } catch (e) { toast(e.message, 'error'); } }}>Remove</Button>
+                : <Button size="sm" variant="ghost" onClick={async () => { await api(`/users/${u.id}`, { method: 'PUT', body: { active: 1 } }); reload(); }}>Restore</Button>}</td></tr>
         ))}</tbody>
       </table>
       <Modal open={!!f} onClose={() => setF(null)} title={f?.id ? 'Edit user' : 'Add user'} footer={<><Button variant="secondary" onClick={() => setF(null)}>Cancel</Button><Button onClick={save}>Save</Button></>}>
         {f && <div className="grid gap-3">
           <Field label="Name"><input className="input" value={f.name || ''} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-          <Field label="Email (login)"><input className="input" disabled={!!f.id} value={f.email || ''} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-          <Field label="Phone"><input className="input" value={f.phone || ''} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+          <Field label="Mobile number (login ID)"><input className="input" inputMode="numeric" maxLength={10} value={f.phone || ''} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, '') })} /></Field>
+          <Field label="Email (optional)"><input className="input" value={f.email || ''} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
           <Field label="Role"><Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} options={Object.entries(data.roles).map(([v, l]) => ({ value: v, label: l }))} /></Field>
           <Field label={f.id ? 'New password (leave blank to keep)' : 'Password (default epil@123)'}><input className="input" type="password" value={f.password || ''} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
           {f.id && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!f.active} onChange={(e) => setF({ ...f, active: e.target.checked ? 1 : 0 })} />Active</label>}

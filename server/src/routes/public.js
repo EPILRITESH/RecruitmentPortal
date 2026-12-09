@@ -1,7 +1,7 @@
 // Public (no login) pages: candidate application form, careers page, joinee feedback.
 // These replace the Google Forms that candidates used to fill.
 import { Router } from 'express';
-import { all, get, run, logActivity, setting } from '../db.js';
+import { all, get, run, now, logActivity, setting } from '../db.js';
 import { completeStep, httpError } from '../workflow.js';
 import { createCandidate } from '../candidates.js';
 import { upload } from './recruit.js';
@@ -13,24 +13,36 @@ r.get('/info', async (req, res) => res.json({ company: await setting('company_na
 
 // ---- personal application link sent on WhatsApp (Step 6) ----
 r.get('/apply/:token', async (req, res) => {
-  const c = await get(`SELECT c.name, c.mobile, c.email, c.current_company, c.experience_years, c.current_ctc, c.expected_ctc, c.notice_period, c.location, c.qualification, c.skills,
-                 c.resume_path IS NOT NULL AS has_resume, r.designation, r.company, r.salary_range
+  const c = await get(`SELECT c.name, c.mobile, c.email, c.form_data, c.resume_path IS NOT NULL AS has_resume, r.designation, r.company, r.salary_range
                  FROM candidates c LEFT JOIN requirements r ON r.id=c.requirement_id WHERE c.apply_token=?`, req.params.token);
   if (!c) throw httpError(404, 'This link is not valid');
-  res.json(c);
+  const fd = c.form_data ? JSON.parse(c.form_data) : {};
+  res.json({ ...c, form_data: Object.fromEntries(Object.entries(fd).filter(([k]) => !k.endsWith('_file'))), files: { typing: !!fd.typing_file, disc: !!fd.disc_file } });
 });
 
-r.post('/apply/:token', upload.single('resume'), async (req, res) => {
+// Interview form (Step 6): all answers are kept on the candidate; the main ones also fill the candidate's columns
+const formUpload = upload.fields([{ name: 'resume', maxCount: 1 }, { name: 'typing', maxCount: 1 }, { name: 'disc', maxCount: 1 }]);
+r.post('/apply/:token', formUpload, async (req, res) => {
   const c = await get('SELECT * FROM candidates WHERE apply_token=?', req.params.token);
   if (!c) throw httpError(404, 'This link is not valid');
-  const b = req.body || {};
-  const cols = ['email', 'current_company', 'experience_years', 'current_ctc', 'expected_ctc', 'notice_period', 'location', 'qualification', 'skills'];
-  await run(`UPDATE candidates SET ${cols.map((k) => `${k}=COALESCE(NULLIF(?,''),${k})`).join(',')} WHERE id=?`, ...cols.map((k) => b[k] ?? ''), c.id);
-  if (req.file) await run('UPDATE candidates SET resume_path=? WHERE id=?', await saveUpload(req.file), c.id);
-  await logActivity('candidate', c.id, 'Candidate filled application form', req.file ? 'Resume attached' : null, null);
+  let a = {};
+  try { a = JSON.parse(req.body?.answers || '{}'); } catch { throw httpError(400, 'Form data could not be read'); }
+  const old = c.form_data ? JSON.parse(c.form_data) : {};
+  const fileOf = (k) => req.files?.[k]?.[0];
+  for (const k of ['typing', 'disc']) if (fileOf(k)) a[`${k}_file`] = await saveUpload(fileOf(k)); else if (old[`${k}_file`]) a[`${k}_file`] = old[`${k}_file`];
+  const num = (v) => { const n = parseFloat(String(v || '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : null; };
+  const cols = {
+    email: a.email, location: a.address, qualification: a.qualification, current_company: a.last_company, current_ctc: a.current_salary,
+    expected_ctc: a.expected_salary, notice_period: a.notice_period, experience_years: a.fresher_experienced === 'Fresher' ? 0 : num(a.last_company_experience),
+  };
+  const keys = Object.keys(cols);
+  await run(`UPDATE candidates SET ${keys.map((k) => `${k}=COALESCE(?,${k})`).join(',')}, form_data=?, form_at=? WHERE id=?`,
+    ...keys.map((k) => (cols[k] === '' || cols[k] == null ? null : cols[k])), JSON.stringify(a), now(), c.id);
+  if (fileOf('resume')) await run('UPDATE candidates SET resume_path=? WHERE id=?', await saveUpload(fileOf('resume')), c.id);
+  await logActivity('candidate', c.id, 'Candidate filled the interview form', [fileOf('resume') && 'resume', a.typing_file && 'typing test', a.disc_file && 'DISC test'].filter(Boolean).join(', ') || null, null);
   // auto-complete Step 6 if it is waiting (the "reminder machine" stamps itself)
   const s6 = await get(`SELECT id FROM step_instances WHERE entity_type='candidate' AND entity_id=? AND step_code='S06' AND state='pending'`, c.id);
-  if (s6) await completeStep(s6.id, { result: 'Form Filled', remark: 'Filled by candidate via link' }, null);
+  if (s6) await completeStep(s6.id, { result: 'Form Filled', remark: 'Interview form filled by candidate' }, null);
   res.json({ ok: true });
 });
 

@@ -140,7 +140,8 @@ function jdToText(jd, r) {
   return [
     `JOB DESCRIPTION – ${jd.title}`,
     `Company: ${r.company}${r.location ? ' | Location: ' + r.location : ''}`,
-    `Salary: ${r.salary_range || 'As per experience'} | Openings: ${r.openings || 1}`,
+    r.department ? `Department: ${r.department}` : null,
+    r.salary_range || r.openings ? `Salary: ${r.salary_range || 'As per experience'}${r.openings ? ` | Openings: ${r.openings}` : ''}` : null,
     r.experience ? `Experience: ${r.experience}` : null,
     r.qualification ? `Qualification: ${r.qualification}` : null,
     '',
@@ -162,7 +163,7 @@ function jdToText(jd, r) {
 }
 
 export async function generateJD(r, user) {
-  const input = { designation: r.designation, company: r.company, salary: r.salary_range, experience: r.experience, qualification: r.qualification, skills: r.skills, notes: r.notes, location: r.location };
+  const input = { designation: r.designation, company: r.company, department: r.department, salary: r.salary_range, experience: r.experience, qualification: r.qualification, skills: r.skills, notes: r.notes, location: r.location };
   const out = await withFallback('jd', { entity_type: 'requirement', entity_id: r.id, input, user_id: user?.id },
     () => callModel({
       system: `${COMPANY_CONTEXT}\nYou are the JD Generator agent. Produce a practical, honest job description for the vacancy. 5-8 responsibilities, 4-7 requirements. Do not invent benefits beyond standard ones (salary, PF/ESIC where applicable, growth, training) unless the notes mention them.`,

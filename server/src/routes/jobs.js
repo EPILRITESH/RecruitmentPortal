@@ -69,7 +69,6 @@ async function markPosted(post, user, url) {
   await run(`UPDATE job_posts SET status='Posted', posted_at=?, posted_by=?, post_url=COALESCE(?, post_url), error=NULL WHERE id=?`, now(), user?.id ?? null, url || null, post.id);
   await logActivity('requirement', post.requirement_id, `Job posted on ${post.platform}`, url || null, user?.id);
   // the portal knows the job is out: close Step 1 (JD) and Step 2 (enquiry posted) with actual time
-  await autoCompleteStep('requirement', post.requirement_id, 'S01', 'Done', 'Auto: JD approved & job posted', user);
   await autoCompleteStep('requirement', post.requirement_id, 'S02', 'Posted', `Auto: posted on ${post.platform}`, user);
 }
 

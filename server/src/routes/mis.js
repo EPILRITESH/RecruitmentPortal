@@ -68,16 +68,16 @@ r.get('/mis', async (req, res) => {
   const actual = {
     inward, inward_pending: inwardPending, outward,
     screening: res_('S04'), screening_accepted: res_('S04', 'Accepted'),
-    interview: res_('S07', 'Came'), selection: res_('S11', 'Selected'),
-    retention: res_('S25', 'Working'), d30: res_('S23', 'Working'), d60: res_('S24', 'Working'),
-    joined: res_('S15', 'Joined'), not_joined: res_('S15', 'Not Joined'),
-    hr_orientation: res_('S15', 'Joined'), accessories: res_('S17'), mis_scoring: res_('S21'), training: res_('S18'),
-    joining_docs: res_('S16'), feedback: res_('S20'), pre_onboarding: res_('S14'), agency_payment: res_('S22', 'Paid'),
+    interview: res_('S07', 'Came'), selection: res_('S08', 'Selected') + res_('S11', 'Selected'),
+    retention: res_('S23', 'Working'), d30: res_('S25', 'Working'), d60: res_('S26', 'Working'),
+    joined: res_('S16', 'Joined'), not_joined: res_('S16', 'Not Joined'),
+    hr_orientation: res_('S16', 'Joined'), accessories: res_('S18'), mis_scoring: res_('S21'), training: res_('S17'),
+    joining_docs: res_('S18'), feedback: res_('S20'), pre_onboarding: res_('S15'), agency_payment: res_('S22', 'Paid'),
   };
   const planOf = (code) => steps.find((s) => s.code === code)?.plan || 0;
   const plan = {
-    screening: planOf('S04'), interview: planOf('S07'), selection: planOf('S11'), outward_steps: steps.filter((s) => s.stage === 'outward').reduce((a, b) => a + b.plan, 0),
-    hr_orientation: planOf('S15'), accessories: planOf('S17'), mis_scoring: planOf('S21'), retention: planOf('S25'),
+    screening: planOf('S04'), interview: planOf('S07'), selection: planOf('S08'), outward_steps: steps.filter((s) => s.stage === 'outward').reduce((a, b) => a + b.plan, 0),
+    hr_orientation: planOf('S16'), accessories: planOf('S18'), mis_scoring: planOf('S21'), retention: planOf('S23'),
   };
 
   // ---- 5×3: period × platform → outward / interview / selection
@@ -86,7 +86,7 @@ r.get('/mis', async (req, res) => {
     UNION ALL
     SELECT CASE si.step_code WHEN 'S07' THEN 'interview' ELSE 'selection' END, substr(si.actual_at,1,10), c.source, COUNT(*)
       FROM step_instances si JOIN candidates c ON si.entity_type='candidate' AND c.id=si.entity_id LEFT JOIN requirements r ON r.id=c.requirement_id
-      WHERE si.state='done' AND ((si.step_code='S07' AND si.result='Came') OR (si.step_code='S11' AND si.result='Selected'))
+      WHERE si.state='done' AND ((si.step_code='S07' AND si.result='Came') OR (si.step_code IN ('S08','S11') AND si.result='Selected'))
         AND si.actual_at BETWEEN ? AND ? AND (? IS NULL OR r.company=?) AND (? IS NULL OR c.source=?) GROUP BY 1, 2, 3`, from, to, ...fp, from, to, ...fp);
   const periods = {};
   const sources = new Set();
@@ -121,9 +121,9 @@ r.get('/mis', async (req, res) => {
 
   // ---- retention by joining month, with names
   const onb = await all(`SELECT o.id, o.code, o.status, o.joining_date, c.name, c.source, r.designation, r.company,
-      (SELECT result FROM step_instances WHERE entity_type='onboarding' AND entity_id=o.id AND step_code='S23' AND state='done') AS d30,
-      (SELECT result FROM step_instances WHERE entity_type='onboarding' AND entity_id=o.id AND step_code='S24' AND state='done') AS d60,
-      (SELECT result FROM step_instances WHERE entity_type='onboarding' AND entity_id=o.id AND step_code='S25' AND state='done') AS d90
+      (SELECT result FROM step_instances WHERE entity_type='onboarding' AND entity_id=o.id AND step_code='S25' AND state='done') AS d30,
+      (SELECT result FROM step_instances WHERE entity_type='onboarding' AND entity_id=o.id AND step_code='S26' AND state='done') AS d60,
+      (SELECT result FROM step_instances WHERE entity_type='onboarding' AND entity_id=o.id AND step_code='S23' AND state='done') AS d90
     FROM onboardings o JOIN candidates c ON c.id=o.candidate_id LEFT JOIN requirements r ON r.id=c.requirement_id
     WHERE COALESCE(o.joining_date, o.created_at) BETWEEN ? AND ? AND (? IS NULL OR r.company=?) AND (? IS NULL OR c.source=?)
     ORDER BY COALESCE(o.joining_date, o.created_at)`, from, to, ...fp);
@@ -142,8 +142,8 @@ r.get('/mis/list', async (req, res) => {
   const { from, to, company, source } = filters(req.query);
   const fp = [company, company, source, source];
   const metric = req.query.metric || 'outward';
-  const STEP_METRIC = { screening: ['S04', null], interview: ['S07', 'Came'], selection: ['S11', 'Selected'], retention: ['S25', 'Working'], d30: ['S23', 'Working'], d60: ['S24', 'Working'],
-    hr_orientation: ['S15', 'Joined'], accessories: ['S17', null], mis_scoring: ['S21', null], training: ['S18', null], joining_docs: ['S16', null], feedback: ['S20', null], pre_onboarding: ['S14', null] };
+  const STEP_METRIC = { screening: ['S04', null], interview: ['S07', 'Came'], selection: ['S08,S11', 'Selected'], retention: ['S23', 'Working'], d30: ['S25', 'Working'], d60: ['S26', 'Working'],
+    hr_orientation: ['S16', 'Joined'], accessories: ['S18', null], mis_scoring: ['S21', null], training: ['S17', null], joining_docs: ['S18', null], feedback: ['S20', null], pre_onboarding: ['S15', null] };
   let rows;
   if (metric === 'outward') {
     rows = await all(`SELECT c.id, c.code, c.name, c.mobile, c.source, c.status, c.stage, c.created_at AS date, r.designation, r.company, 'candidate' AS et
@@ -158,9 +158,9 @@ r.get('/mis/list', async (req, res) => {
     rows = await all(`WITH ${ENT}
       SELECT si.entity_id AS id, e.code, e.name, e.source, e.company, e.designation, ${plan ? 'si.planned_at' : 'si.actual_at'} AS date, si.result AS status, si.state, si.planned_at, si.actual_at, si.delay_hours, si.entity_type AS et
       FROM step_instances si JOIN ent e ON e.et=si.entity_type AND e.eid=si.entity_id
-      WHERE si.step_code=? AND ${plan ? `si.planned_at BETWEEN ? AND ? AND si.state NOT IN ('cancelled','skipped')` : `si.state='done' AND si.actual_at BETWEEN ? AND ?`}
+      WHERE si.step_code IN (SELECT value FROM json_each(?)) AND ${plan ? `si.planned_at BETWEEN ? AND ? AND si.state NOT IN ('cancelled','skipped')` : `si.state='done' AND si.actual_at BETWEEN ? AND ?`}
         ${result && !plan ? 'AND si.result=?' : ''} AND ${ENT_FILTER} ORDER BY date DESC LIMIT 1000`,
-    code, from, to, ...(result && !plan ? [result] : []), ...fp);
+    JSON.stringify(code.split(',')), from, to, ...(result && !plan ? [result] : []), ...fp);
   } else return res.status(400).json({ error: 'Unknown metric' });
   res.json(rows);
 });
