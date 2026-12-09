@@ -75,8 +75,8 @@ export function TaskList({ tasks, reload, showDoer }) {
 
 export default function Tasks() {
   const [params] = useSearchParams();
-  const [when, setWhen] = useState('due');
-  const [scope, setScope] = useState('mine');
+  const [when, setWhen] = useState(params.get('when') || 'due');
+  const [scope, setScope] = useState(params.get('scope') || 'mine');
   const [stage, setStage] = useState(params.get('stage') || '');
   const [q, setQ] = useState('');
   const { data, loading, reload } = useApi(`/tasks?scope=${scope}&when=${when}&stage=${stage}&q=${encodeURIComponent(q)}`, [when, scope, stage, q]);

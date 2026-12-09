@@ -2,7 +2,6 @@
 import { Router } from 'express';
 import { all, get, now } from '../db.js';
 import { requireAuth } from '../auth.js';
-import { listTasks } from '../workflow.js';
 
 const r = Router();
 r.use(requireAuth);
@@ -99,22 +98,6 @@ export async function dashboardData({ from, to }) {
 }
 
 r.get('/dashboard', async (req, res) => res.json(await dashboardData(req.query)));
-
-r.get('/reports/rescue', async (req, res) => {
-  // Rescue board: every overdue step across the team, grouped by doer, with escalation flag
-  const esc = Number(req.query.escalation_hours || 48);
-  const tasks = await listTasks({ scope: 'all', when: 'overdue' });
-  res.json(tasks.map((t) => ({ ...t, escalate: t.overdue_hours >= esc })));
-});
-
-r.get('/reports/portal-summary', async (req, res) => {
-  // Week x source matrix (old PORTAL SUMMARY tab)
-  res.json(await all(`SELECT strftime('%Y-W%W', c.created_at) AS week, c.source,
-      COUNT(*) AS outward,
-      SUM(CASE WHEN EXISTS(SELECT 1 FROM step_instances si WHERE si.entity_type='candidate' AND si.entity_id=c.id AND si.step_code='S07' AND si.result='Came') THEN 1 ELSE 0 END) AS interviews,
-      SUM(CASE WHEN c.status IN ('Selected','Joined','Not Joined','Left') THEN 1 ELSE 0 END) AS selections
-    FROM candidates c GROUP BY week, c.source ORDER BY week DESC, outward DESC LIMIT 400`));
-});
 
 r.get('/reports/export/:what', async (req, res) => {
   const what = req.params.what;

@@ -12,7 +12,7 @@ const AGENTS = [
   { key: 'assistant', icon: Bot, name: 'Recruitment Assistant', where: 'This page', does: 'Answers questions on live data – pending work, delays, sources, retention – and suggests next actions.' },
 ];
 const BUILT_IN = [
-  { icon: Bell, name: 'Reminder & Escalation Engine', does: 'Creates every next step with a planned date (working days, holidays skipped) and pushes late work to the Rescue Board / Ritesh Sir after 48 h.' },
+  { icon: Bell, name: 'Reminder & Escalation Engine', does: 'Creates every next step with a planned date (working days, holidays skipped) and flags late work as overdue in My Tasks and on the Dashboard.' },
   { icon: ClipboardCheck, name: 'Onboarding Agent', does: 'On final selection, creates the ONB record and plans pre-onboarding, Day 1, training, 6-day and 30/60/90-day checks from the joining date.' },
   { icon: BarChart3, name: 'MIS Agent', does: 'Builds funnel, source cost, step on-time %, retention and portal summary reports live – no Looker refresh needed.' },
 ];

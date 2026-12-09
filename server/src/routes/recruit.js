@@ -311,16 +311,6 @@ r.put('/onboardings/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-// ======================= PAYMENTS =======================
-r.get('/portal-payments', async (req, res) => res.json(await all('SELECT * FROM portal_payments ORDER BY COALESCE(posted_date, created_at) DESC')));
-r.post('/portal-payments', requireRole('recruiter', 'accounts', 'hr'), upload.single('invoice'), async (req, res) => {
-  const b = req.body || {};
-  await run('INSERT INTO portal_payments(platform, post_name, posted_date, closed_date, amount, invoice, requirement_id, created_at) VALUES(?,?,?,?,?,?,?,?)',
-    b.platform, b.post_name, b.posted_date, b.closed_date, Number(b.amount) || 0, req.file ? await saveUpload(req.file) : b.invoice, b.requirement_id || null, now());
-  res.json({ ok: true });
-});
-r.delete('/portal-payments/:id', requireRole('accounts'), async (req, res) => { await run('DELETE FROM portal_payments WHERE id=?', req.params.id); res.json({ ok: true }); });
-
 // ======================= ACTIVITY FEED =======================
 r.get('/activity', async (req, res) => res.json(await all(`SELECT a.*, u.name AS user_name,
    CASE a.entity_type WHEN 'requirement' THEN (SELECT code FROM requirements WHERE id=a.entity_id)

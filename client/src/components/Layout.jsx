@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, ListChecks, Siren, ClipboardList, Users, UserCheck, Bot, BarChart3, Wallet, Settings, BookOpen, LogOut, Menu, X, Globe, PieChart, Table2, Send,
+  LayoutDashboard, ListChecks, ClipboardList, Users, UserCheck, Bot, Settings, BookOpen, LogOut, Menu, X, Globe, Table2, Send,
 } from 'lucide-react';
 import { api, auth, ROLE_LABEL } from '../api';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/mis', label: 'MIS Dashboard', icon: PieChart },
   { to: '/tasks', label: 'My Tasks', icon: ListChecks, badge: 'tasks' },
   { to: '/plan-actual', label: 'Plan vs Actual (FMS)', icon: Table2 },
-  { to: '/rescue', label: 'Rescue Board', icon: Siren, badge: 'overdue' },
   { to: '/outbox', label: 'Outbox (WhatsApp/Email)', icon: Send, badge: 'outbox' },
   { section: 'Recruitment' },
   { to: '/requirements', label: 'Inward – Requirements', icon: ClipboardList },
@@ -18,8 +16,6 @@ const NAV = [
   { to: '/onboarding', label: 'Onboarding', icon: UserCheck },
   { section: 'Intelligence' },
   { to: '/ai', label: 'AI Agents', icon: Bot },
-  { to: '/reports', label: 'Reports & MIS', icon: BarChart3 },
-  { to: '/payments', label: 'Payments', icon: Wallet },
   { section: 'Help' },
   { to: '/guide', label: 'Process Guide', icon: BookOpen },
   { to: '/settings', label: 'Settings', icon: Settings, admin: true },

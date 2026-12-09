@@ -15,11 +15,11 @@ const OLD_NEW = [
   ['Candidate fills Google Form / printout', 'Personal form link on WhatsApp – Step 6 ticks itself'],
   ['Looker → update status one by one', 'My Tasks – one click result, next step created automatically'],
   ['Studio-2.0 log (duplicates)', 'One row per step per record – duplicates impossible'],
-  ['Rescue Sheet', 'Rescue Board with follow-up log + 48 h escalation'],
+  ['Rescue Sheet', 'My Tasks → Overdue (whole team) + Dashboard overdue count'],
   ['Hold → ask Ritesh Sir on phone', 'Step 9 lands in Ritesh Sir’s own task list'],
   ['Manual email to consultancy', 'One-click selection email from template'],
   ['ONBOARDING FMS + checklists', 'Onboarding record with checklist, planned from joining date'],
-  ['RETENTION / PORTAL SUMMARY / Conversion tabs', 'Reports & MIS – live, no #REF! or #N/A'],
+  ['RETENTION / PORTAL SUMMARY / Conversion tabs', 'Dashboard – live, no #REF! or #N/A'],
   ['Blank dates = 30/12/1899', 'Empty dates stay empty'],
 ];
 
@@ -63,7 +63,7 @@ export default function ProcessGuide() {
           <ol className="space-y-2 text-sm text-slate-700">
             {['Open My Tasks every morning – clear “Overdue” first, then “Due today”.', 'Add every candidate the same day you get the profile (upload resume → AI fills it).',
               'Use the WhatsApp button on each task – the right template is already selected.', 'Follow the steps in sequence – the portal will not skip a step.',
-              'Hold cases go to Ritesh Sir automatically – remind him from the Rescue Board if late.', 'Write a short remark when the result is negative – it helps the next hiring.',
+              'Hold cases go to Ritesh Sir automatically – remind him from My Tasks → Overdue if late.', 'Write a short remark when the result is negative – it helps the next hiring.',
               'Before closing a requirement, make sure the joinee is in Onboarding.'].map((x, i) => (
               <li key={i} className="flex gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">{i + 1}</span>{x}</li>
             ))}
