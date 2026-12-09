@@ -35,12 +35,12 @@ export default function Layout() {
   const logout = () => { auth.clear(); nav('/login'); };
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-slate-900 text-slate-300">
+    <div className="flex h-full flex-col bg-side text-slate-200">
       <div className="flex items-center gap-2.5 px-5 py-5">
-        <div className="grid h-9 w-9 place-items-center rounded-lg bg-indigo-500 font-bold text-white">R</div>
+        <div className="grid h-9 w-9 place-items-center rounded-lg bg-indigo-600 font-bold text-white">R</div>
         <div>
           <div className="text-sm font-semibold text-white">EPIL Recruitment</div>
-          <div className="text-[11px] text-slate-400">FMS-26 Portal</div>
+          <div className="text-[11px] text-[#9dbdb0]">FMS-26 Portal</div>
         </div>
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
@@ -49,10 +49,10 @@ export default function Layout() {
           if (n.admin) return role === 'admin';
           return true;
         }).map((n, i) => n.section ? (
-          <div key={i} className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{n.section}</div>
+          <div key={i} className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-[#8fb3a5]">{n.section}</div>
         ) : (
           <NavLink key={n.to} to={n.to} end={n.end}
-            className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${isActive ? 'bg-slate-800 text-white' : 'hover:bg-slate-800/60 hover:text-white'}`}>
+            className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${isActive ? 'bg-side-active font-medium text-white' : 'hover:bg-side-hover hover:text-white'}`}>
             <n.icon className="h-4 w-4 shrink-0" />
             <span className="flex-1 truncate">{n.label}</span>
             {n.badge && counts[n.badge] > 0 && (
@@ -60,18 +60,18 @@ export default function Layout() {
             )}
           </NavLink>
         ))}
-        <a href="/careers" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-slate-800/60 hover:text-white">
+        <a href="/careers" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-side-hover hover:text-white">
           <Globe className="h-4 w-4" /> Careers page (public)
         </a>
       </nav>
-      <div className="border-t border-slate-800 p-3">
+      <div className="border-t border-side-line p-3">
         <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-          <div className="grid h-8 w-8 place-items-center rounded-full bg-slate-700 text-xs font-semibold text-white">{user?.name?.[0]}</div>
+          <div className="grid h-8 w-8 place-items-center rounded-full bg-side-active text-xs font-semibold text-white">{user?.name?.[0]}</div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm text-white">{user?.name}</div>
-            <div className="truncate text-[11px] text-slate-400">{ROLE_LABEL[user?.role]}</div>
+            <div className="truncate text-[11px] text-[#9dbdb0]">{ROLE_LABEL[user?.role]}</div>
           </div>
-          <button onClick={logout} title="Logout" className="rounded p-1.5 hover:bg-slate-800"><LogOut className="h-4 w-4" /></button>
+          <button onClick={logout} title="Logout" className="rounded p-1.5 hover:bg-side-hover"><LogOut className="h-4 w-4" /></button>
         </div>
       </div>
     </div>

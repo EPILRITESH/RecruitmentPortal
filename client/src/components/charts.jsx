@@ -2,7 +2,7 @@
 // recessive grid, tooltip on every chart, legend for >= 2 series.
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LineChart, Line, Legend, Cell } from 'recharts';
 
-export const SERIES = ['#2a78d6', '#eb6834', '#1baf7a'];
+export const SERIES = ['#1f6b55', '#eb6834', '#2a78d6'];
 const AXIS = { fontSize: 11, fill: '#64748b' };
 const GRID = '#e2e8f0';
 

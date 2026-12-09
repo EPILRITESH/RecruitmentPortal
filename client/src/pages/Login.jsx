@@ -22,7 +22,7 @@ export default function Login() {
 
   return (
     <div className="grid min-h-full lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 p-12 text-white lg:flex">
+      <div className="hidden flex-col justify-between bg-gradient-to-br from-side via-indigo-800 to-indigo-600 p-12 text-white lg:flex">
         <div className="flex items-center gap-2.5">
           <div className="grid h-10 w-10 place-items-center rounded-lg bg-white/15 text-lg font-bold">R</div>
           <span className="text-lg font-semibold">EPIL Recruitment Portal</span>
