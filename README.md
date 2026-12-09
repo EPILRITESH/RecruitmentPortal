@@ -96,7 +96,7 @@ Posting marks **Step 1 (JD)** and **Step 2 (enquiry posted)** done with the actu
 
 **Automations (Settings → Automations).** Rules such as "screening accepted → WhatsApp interest message", "interested → form link", "interview scheduled → invite + reminder the day before", "hold → email Ritesh Sir", "selected → message + consultancy email (completes Step 12)", "joined → welcome", "6-day check → feedback link", and a daily task email to every doer.
 - With the **WhatsApp Cloud API** and an **email provider** (Brevo or Resend) set in Settings → Communication, these messages go out by themselves.
-- Without them, messages wait in the **Outbox**, where each one is sent with one click.
+- Without them, messages wait on the candidate's page under **Messages**, where each one is sent with one click (**Send now**).
 
 **Plan vs Actual (FMS view).** The sheet layout: rows are records, columns are steps, and each cell shows Planned, Actual and status. Click a pending cell to complete it.
 

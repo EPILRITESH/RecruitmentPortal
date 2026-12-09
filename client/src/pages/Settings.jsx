@@ -45,7 +45,7 @@ function General() {
       <Card title="Communication – automatic WhatsApp & email" actions={<Button size="sm" icon={Save} onClick={save}>Save</Button>}>
         <div className="mb-2 text-sm font-medium text-slate-700">WhatsApp</div>
         <div className="mb-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-          <b>Free (now):</b> click-to-send – every automatic message waits in the Outbox; “Send all one by one” opens WhatsApp with the text ready, you press send.<br />
+          <b>Free (now):</b> click-to-send – every automatic message waits on the candidate’s page under Messages; “Send now” opens WhatsApp with the text ready, you press send.<br />
           <b>Paid (later, fully automatic):</b> Meta WhatsApp Cloud API – business number + access token from Meta (developers.facebook.com → WhatsApp). Meta charges per message. Messages to people who have not written to you in 24 h must use an approved template – map them in Settings → Message templates.
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -60,7 +60,7 @@ function General() {
         <div className="mb-2 mt-5 text-sm font-medium text-slate-700">Email</div>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Email provider" hint="Gmail / Google Workspace and Brevo are free. Resend / SMTP for later.">
-            <Select value={f.email_provider || ''} onChange={set('email_provider')} placeholder="Not set – use Outbox" options={[
+            <Select value={f.email_provider || ''} onChange={set('email_provider')} placeholder="Not set – send by hand from the candidate page" options={[
               { value: 'gmail', label: 'Gmail / Google Workspace (free, ~500/day)' }, { value: 'brevo', label: 'Brevo API (free 300/day)' },
               { value: 'resend', label: 'Resend API (paid / 100 a day free)' }, { value: 'smtp', label: 'Any SMTP server' }]} />
           </Field>

@@ -1,5 +1,5 @@
 // Communication centre: Email (Brevo / Resend API, or SMTP on Node) + WhatsApp (Cloud API or click-to-chat link).
-// When a channel is not configured the message is kept in the Outbox (status 'queued') with a one-click link.
+// When a channel is not configured the message is kept as queued (status 'queued') with a one-click link.
 import { get, run, now, setting, parse } from './db.js';
 import { smtpSend } from './smtp.js';
 
@@ -104,7 +104,7 @@ async function waSend(payload) {
   if (!r.ok) throw new Error(`WhatsApp API ${r.status}: ${(await r.text()).slice(0, 200)}`);
 }
 
-/** Deliver one WhatsApp message now (Cloud API) or keep it in the Outbox with a wa.me link. */
+/** Deliver one WhatsApp message now (Cloud API) or keep it queued with a wa.me link. */
 export async function sendWhatsApp({ to, body, candidate_id, employee_id, template, vars, user, automation, queueIfManual = false, related_type, related_id }) {
   const number = waNumber(to);
   if (!number) throw Object.assign(new Error('Mobile number missing'), { status: 400 });
@@ -159,7 +159,7 @@ async function deliverEmail({ to, subject, body }) {
   throw new Error('Email not configured (Settings → Communication)');
 }
 
-/** Send an email now, or keep it in the Outbox (with a mailto link) when no provider is set. */
+/** Send an email now, or keep it queued (with a mailto link) when no provider is set. */
 export async function sendEmail({ to, subject, body, candidate_id, employee_id, template, user, automation, queueIfManual = false, related_type, related_id }) {
   if (!to) throw Object.assign(new Error('Email address missing'), { status: 400 });
   const link = `mailto:${to}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(body)}`;
@@ -168,7 +168,7 @@ export async function sendEmail({ to, subject, body, candidate_id, employee_id, 
   if (await emailConfigured()) {
     try { await deliverEmail({ to, subject, body }); status = 'sent'; } catch (e) { status = queueIfManual ? 'queued' : 'failed'; error = e.message; }
   } else {
-    error = 'Email provider not set – send from the Outbox';
+    error = 'Email provider not set – send by hand from the candidate page';
   }
   const id = await logMessage({ candidate_id, employee_id, channel: 'email', to, subject, body, template, status, error, user, automation, link, related_type, related_id });
   return { id, status, error, mailto: status === 'sent' ? null : link };

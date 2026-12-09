@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, ListChecks, ClipboardList, Users, UserCheck, Bot, Settings, BookOpen, LogOut, Menu, X, Globe, Table2, Send,
+  LayoutDashboard, ListChecks, ClipboardList, Users, UserCheck, Bot, Settings, BookOpen, LogOut, Menu, X, Globe, Table2,
 } from 'lucide-react';
 import { api, auth, ROLE_LABEL } from '../api';
 
@@ -9,7 +9,6 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/tasks', label: 'My Tasks', icon: ListChecks, badge: 'tasks' },
   { to: '/plan-actual', label: 'Plan vs Actual (FMS)', icon: Table2 },
-  { to: '/outbox', label: 'Outbox (WhatsApp/Email)', icon: Send, badge: 'outbox' },
   { section: 'Recruitment' },
   { to: '/requirements', label: 'Inward – Requirements', icon: ClipboardList },
   { to: '/candidates', label: 'Outward – Candidates', icon: Users },
@@ -31,7 +30,6 @@ export default function Layout() {
   useEffect(() => {
     setOpen(false);
     api('/tasks/summary').then((s) => setCounts((c) => ({ ...c, tasks: s.overdue + s.today, overdue: s.overdue }))).catch(() => {});
-    api('/outbox?status=queued').then((o) => setCounts((c) => ({ ...c, outbox: o.counts.find((x) => x.status === 'queued')?.n || 0 }))).catch(() => {});
   }, [loc.pathname]);
 
   const logout = () => { auth.clear(); nav('/login'); };

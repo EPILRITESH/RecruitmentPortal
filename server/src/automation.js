@@ -131,11 +131,11 @@ export async function autoComplete(candidate_id, step_code, result, remark) {
   return true;
 }
 
-/** Called when a queued Outbox message is sent by hand: finish what the rule would have finished. */
+/** Called when a queued message is sent by hand: finish what the rule would have finished. */
 export async function afterManualSend(message) {
   if (!message?.automation || !message.candidate_id) return;
   const rule = await get('SELECT * FROM automations WHERE id=?', Number(message.automation));
-  if (rule?.complete_step) await autoComplete(message.candidate_id, rule.complete_step, 'Sent', 'Sent from Outbox');
+  if (rule?.complete_step) await autoComplete(message.candidate_id, rule.complete_step, 'Sent', 'Sent by hand');
 }
 
 // ---------------------------------------------------------------------------

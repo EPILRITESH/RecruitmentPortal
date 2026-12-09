@@ -1,9 +1,9 @@
-// Job posting to platforms, Outbox (WhatsApp / email queue), automation rules, bulk candidate actions
+// Job posting to platforms, queued messages, automation rules, bulk candidate actions
 import { Router } from 'express';
 import { all, get, run, now, setting, logActivity } from '../db.js';
 import { requireAuth, requireRole } from '../auth.js';
 import { autoCompleteStep, completeStep, httpError } from '../workflow.js';
-import { sendEmail, fillTemplate, retryMessage, emailConfigured, whatsappConfigured } from '../notify.js';
+import { sendEmail, fillTemplate } from '../notify.js';
 import { EVENTS, RECIPIENTS, afterManualSend } from '../automation.js';
 import { createCandidate, autoScreen } from '../candidates.js';
 
@@ -149,23 +149,9 @@ r.post('/job-posts/:id/close', async (req, res) => {
   res.json({ ok: true });
 });
 
-// ------------------------------------------------------------------ outbox
-r.get('/outbox', async (req, res) => {
-  const status = req.query.status || 'queued';
-  const where = status === 'all' ? '1=1' : status === 'problem' ? `m.status IN ('queued','failed')` : 'm.status=?';
-  const rows = await all(`SELECT m.*, c.name AS candidate_name, c.code AS candidate_code, a.name AS automation_name FROM messages m
-    LEFT JOIN candidates c ON c.id=m.candidate_id LEFT JOIN automations a ON a.id = CAST(m.automation AS INTEGER)
-    WHERE ${where} ORDER BY m.id DESC LIMIT 300`, ...(status === 'all' || status === 'problem' ? [] : [status]));
-  const counts = await all('SELECT status, COUNT(*) n FROM messages GROUP BY status');
-  res.json({ rows, counts, email_ready: await emailConfigured(), whatsapp_ready: await whatsappConfigured() });
-});
-r.post('/outbox/:id/retry', async (req, res) => {
-  const out = await retryMessage(Number(req.params.id));
-  if (out?.status === 'sent') await afterManualSend(await get('SELECT * FROM messages WHERE id=?', req.params.id));
-  res.json(out);
-});
+// ------------------------------------------------------------------ queued messages (sent by hand from the candidate page)
 // user opened the wa.me / mailto link and sent it by hand
-r.post('/outbox/:id/sent', async (req, res) => {
+r.post('/messages/:id/sent', async (req, res) => {
   await run(`UPDATE messages SET status='sent-manual', sent_at=?, user_id=COALESCE(user_id, ?) WHERE id=?`, now(), req.user.id, req.params.id);
   const m = await get('SELECT * FROM messages WHERE id=?', req.params.id);
   await afterManualSend(m);
@@ -175,7 +161,7 @@ r.post('/outbox/:id/sent', async (req, res) => {
   }
   res.json({ ok: true });
 });
-r.post('/outbox/:id/skip', async (req, res) => {
+r.post('/messages/:id/skip', async (req, res) => {
   await run(`UPDATE messages SET status='skipped' WHERE id=?`, req.params.id);
   res.json({ ok: true });
 });

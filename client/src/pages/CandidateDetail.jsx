@@ -121,6 +121,13 @@ export default function CandidateDetail() {
                     </div>
                     {m.subject && <div className="mt-1 font-medium">{m.subject}</div>}
                     <div className="mt-1 whitespace-pre-wrap text-slate-600">{m.body}</div>
+                    {m.status === 'queued' && m.link && (
+                      <div className="mt-2 flex gap-2">
+                        <Button size="sm" variant={m.channel === 'whatsapp' ? 'whatsapp' : 'secondary'} icon={m.channel === 'whatsapp' ? MessageCircle : Mail}
+                          onClick={async () => { window.open(m.link, '_blank'); await api(`/messages/${m.id}/sent`, { method: 'POST' }); toast('Marked as sent'); reload(); }}>Send now</Button>
+                        <Button size="sm" variant="ghost" onClick={async () => { await api(`/messages/${m.id}/skip`, { method: 'POST' }); reload(); }}>Skip</Button>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

@@ -15,7 +15,6 @@ import AIAgents from './pages/AIAgents';
 import Settings from './pages/Settings';
 import ProcessGuide from './pages/ProcessGuide';
 import PlanActual from './pages/PlanActual';
-import Outbox from './pages/Outbox';
 import Apply from './public/Apply';
 import Careers from './public/Careers';
 import Feedback from './public/Feedback';
@@ -47,7 +46,6 @@ export default function App() {
           <Route path="/guide" element={<ProcessGuide />} />
           <Route path="/mis" element={<Navigate to="/" replace />} />
           <Route path="/plan-actual" element={<PlanActual />} />
-          <Route path="/outbox" element={<Outbox />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
