@@ -7,9 +7,9 @@ import ExcelJS from 'exceljs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useNodeSqlite, exec, all, get, run, now, parse, tx } from './db.js';
+import { useNodeSqlite, exec, all, get, run, now, parse, fmt, tx } from './db.js';
 import { migrateNode } from './migrate-node.js';
-import { seedSteps, getSteps } from './workflow.js';
+import { seedSteps, getSteps, syncStepDefs, nextStepsFor, TERMINAL, addWorkingDays, anchoredDate, calendar } from './workflow.js';
 import { bootstrap } from './seed.js';
 
 const file = process.argv.slice(2).find((a) => !a.startsWith('--'));
@@ -94,6 +94,7 @@ async function main() {
   const sheet = (name) => wb.worksheets.find((w) => w.name.trim().toUpperCase() === name.toUpperCase());
 
   await seedSteps();
+  await syncStepDefs();
   if (!await get('SELECT id FROM users LIMIT 1')) await bootstrap();
   await getSteps();
 
@@ -106,8 +107,53 @@ async function main() {
   await exec('BEGIN');
   await tx(async () => {
     if (reset) {
-      for (const t of ['step_instances', 'activity', 'messages', 'onboardings', 'candidates', 'requirements', 'portal_payments', 'ai_runs']) await run(`DELETE FROM ${t}`);
-      await run(`DELETE FROM sqlite_sequence WHERE name IN ('step_instances','activity','messages','onboardings','candidates','requirements','portal_payments','ai_runs')`);
+      for (const t of ['step_instances', 'activity', 'messages', 'onboardings', 'candidates', 'job_posts', 'requirements', 'jds', 'portal_payments', 'ai_runs']) await run(`DELETE FROM ${t}`);
+      await run(`DELETE FROM sqlite_sequence WHERE name IN ('step_instances','activity','messages','onboardings','candidates','job_posts','requirements','jds','portal_payments','ai_runs')`);
+    }
+
+    const steps = Object.fromEntries((await getSteps()).map((x) => [x.code, x]));
+    const cal = await calendar();
+    const norm = (x) => String(x || '').toUpperCase().replace(/\s+/g, ' ').trim();
+
+    /**
+     * Replay one record through the step rules: a step exists only when the step before it was done with a result that
+     * leads to it. Done steps keep the sheet's planned / actual; the first open step becomes pending (sheet planned date,
+     * or TAT from the previous actual). Nothing is planned after a reject / drop / left result.
+     */
+    async function replay(entity_type, id, first, sheetStep, { start, joining }) {
+      const queue = [{ code: first, base: start }];
+      const seen = new Set();
+      const done = {};
+      let stopped = null; // terminal outcome reached → only record steps the sheet already has as done
+      while (queue.length) {
+        const { code, base } = queue.shift();
+        if (seen.has(code)) continue;
+        seen.add(code);
+        const step = steps[code];
+        const sh = sheetStep(code, done) || {};
+        let computed = null;
+        if (step.anchor === 'joining' && joining) computed = fmt(await anchoredDate(joining, step.tat_days, cal));
+        else if (base) computed = fmt(await addWorkingDays(parse(base), step.tat_days, cal));
+        const opt = sh.result && step.options.find((o) => o.value === sh.result);
+        if (opt) {
+          const actual = sh.actual || sh.planned || computed || base || start;
+          const planned = sh.planned || computed || actual;
+          await putStep(entity_type, id, code, { planned, actual, result: opt.value, remark: sh.remark, state: 'done' });
+          done[code] = { result: opt.value, actual };
+          if (TERMINAL.includes(opt.outcome)) {
+            stopped ||= { outcome: opt.outcome, step };
+            if (entity_type === 'candidate' && step.no >= 8) queue.push({ code: 'S14', base: actual, closing: true });
+            if (entity_type === 'onboarding') queue.push({ code: 'S27', base: actual, closing: true });
+          }
+          for (const n of await nextStepsFor(step, opt)) queue.push({ code: n.code, base: actual });
+        } else if (!stopped || code === 'S14' || code === 'S27') {
+          const planned = sh.planned || computed;
+          if (planned) await putStep(entity_type, id, code, { planned, state: 'pending' });
+        }
+      }
+      // a step planned on a parallel track before the terminal result was reached is not applicable any more
+      if (stopped) await run(`DELETE FROM step_instances WHERE entity_type=? AND entity_id=? AND state='pending' AND step_code NOT IN ('S14','S27')`, entity_type, id);
+      return { done, stopped };
     }
 
     // ================= INWARD =================
@@ -121,151 +167,137 @@ async function main() {
       const code = s(c(19)) || `IN-${sr}`;
       const created = d(c(0)) || now();
       const st = up(c(23));
-      const x = await run(`INSERT INTO requirements(code, request_date, company, designation, salary_range, openings, requirement_by, status, jd_status, created_at)
-                     VALUES(?,?,?,?,?,1,?,?,?,?)`,
-        code, (d(c(2)) || created).slice(0, 10), s(c(4)) || '-', designation, s(c(6)), (s(c(3)) || '-').toUpperCase().replace(/\s+/g, ' ').trim(),
-        st === 'HOLD' ? 'On Hold' : 'Open', 'Approved', created);
+      const status = st === 'HOLD' ? 'On Hold' : st === 'DONE' ? 'Closed' : 'Open';
+      const x = await run(`INSERT INTO requirements(code, request_date, company, designation, salary_range, openings, requirement_by, status, jd_status, created_at, closed_at)
+                     VALUES(?,?,?,?,?,1,?,?,?,?,?) ON CONFLICT(code) DO NOTHING`,
+        code, (d(c(2)) || created).slice(0, 10), s(c(4)) || '-', norm(designation), s(c(6)), norm(s(c(3)) || '-'),
+        status, 'Approved', created, status === 'Closed' ? created : null);
+      if (!x.changes) continue;
       const id = Number(x.lastInsertRowid);
       reqBySr.set(sr, id);
-      const map = [['S01', 7, 'Done'], ['S02', 11, 'Posted'], ['S03', 15, 'Verified']];
-      let open = st !== 'HOLD';
-      for (const [code2, col, okLabel] of map) {
-        const planned = d(c(col)), actual = d(c(col + 1));
-        if (actual) await putStep('requirement', id, code2, { planned, actual, result: okLabel, state: 'done' });
-        else if (open) { await putStep('requirement', id, code2, { planned: planned || created, state: 'pending' }); open = false; }
-      }
+      const cols = { S01: [7, 'Done'], S02: [11, 'Posted'], S03: [15, 'Verified'] };
+      const r = await replay('requirement', id, 'S01', (k) => {
+        const [col, ok] = cols[k] || [];
+        if (col == null) return null;
+        const actual = d(c(col + 1));
+        return { planned: d(c(col)), actual, result: actual ? ok : null };
+      }, { start: created });
+      // on hold / closed requirements have nothing waiting
+      if (status !== 'Open') await run(`UPDATE step_instances SET state='cancelled' WHERE entity_type='requirement' AND entity_id=? AND state='pending'`, id);
       nIn++;
     }
     console.log(`Inward: ${nIn} requirements`);
 
+    // ================= ONBOARDING rows (needed first: they prove selection / joining) =================
+    const onbRows = rowsOf(sheet('ONBOARDING FMS'), 7).filter((c) => s(c(1)));
+    const joinedByName = new Map(onbRows.map((c) => [norm(s(c(1))), c]));
+
     // ================= OUTWARD =================
     const out = sheet('OUTWARD FMS');
     let nOut = 0;
-    const selectedByName = new Map();
-    const MAP = [
-      { code: 'S04', col: 10, res: (r) => ({ ACCEPTED: 'Accepted', SELECTED: 'Accepted', REJECTED: 'Rejected' })[r] },
-      { code: 'S05', col: 14, res: (r) => ({ INTERESTED: 'Interested', 'NOT INTERESTED': 'Not Interested' })[r] },
-      { code: 'S06', col: 18, res: (r) => ({ 'FORM FILLED': 'Form Filled', 'FORM NOT FILLED': 'Not Filled' })[r] },
-      { code: 'S07', col: 22, res: (r, c) => ({ COME: 'Came', 'NOT COME': 'Not Came', 'POSITION CLOSE': 'Not Came' })[up(c(25))] || (r === 'DONE' ? 'Came' : undefined), remark: (c) => s(c(25)) },
-      { code: 'S08', col: 27, res: (r) => ({ SELECTED: 'Selected', REJECTED: 'Rejected', HOLD: 'Hold', 'FUTURE HOLD': 'Future Hold' })[r] },
-      { code: 'S09', col: 32, res: (r) => ({ SELECTED: 'Select', REJECTED: 'Reject' })[r] },
-      { code: 'S10', col: 36, res: (r) => ({ SELECTED: 'Selected', REJECTED: 'Rejected' })[r] },
-      { code: 'S11', col: 40, res: (r) => ({ SELECTED: 'Selected', REJECTED: 'Rejected' })[r] },
-      { code: 'S12', col: 44, res: (r) => (r ? 'Sent' : undefined) },
-      { code: 'S13', col: 49, res: (r) => (r ? 'Verified' : undefined) },
-    ];
-    const steps = Object.fromEntries((await getSteps('outward')).map((x) => [x.code, x]));
+    const candByName = new Map();
+    const RES = {
+      S04: (c) => ({ ACCEPTED: 'Accepted', SELECTED: 'Accepted', REJECTED: 'Rejected' })[up(c(12))],
+      S05: (c) => ({ INTERESTED: 'Interested', 'NOT INTERESTED': 'Not Interested' })[up(c(16))],
+      S06: (c) => ({ 'FORM FILLED': 'Form Filled', 'FORM NOT FILLED': 'Not Filled' })[up(c(20))],
+      S07: (c) => ({ COME: 'Came', 'NOT COME': 'Not Came', 'POSITION CLOSE': 'Position Close' })[up(c(25))] || (up(c(24)) === 'DONE' ? 'Came' : undefined),
+      S08: (c) => ({ SELECTED: 'Selected', REJECTED: 'Rejected', HOLD: 'Hold', 'FUTURE HOLD': 'Future Hold' })[up(c(29))],
+      S09: (c) => ({ SELECTED: 'Selected', REJECTED: 'Rejected' })[up(c(34))],
+      S10: (c) => ({ SELECTED: 'Selected', REJECTED: 'Rejected' })[up(c(38))],
+      S11: (c) => ({ SELECTED: 'Selected', REJECTED: 'Rejected' })[up(c(42))],
+      S12: (c) => (up(c(46)) || d(c(45)) ? 'Sent' : undefined),
+      S14: (c) => (d(c(50)) || up(c(51)) ? 'Verified' : undefined),
+    };
+    const COL = { S04: 10, S05: 14, S06: 18, S07: 22, S08: 27, S09: 32, S10: 36, S11: 40, S12: 44, S14: 49 };
     for (const c of rowsOf(out, 8)) {
       const name = s(c(3));
       if (!name) continue;
       const code = s(c(61)) || `OUT-${num(c(2))}`;
       const created = d(c(0)) || now();
       const reqId = reqBySr.get(num(c(1))) || null;
-      const x = await run(`INSERT INTO candidates(code, requirement_id, name, mobile, source, consultancy_email, resume_url, joining_date, status, stage, apply_token, created_at)
-                     VALUES(?,?,?,?,?,?,?,?, 'Active', 'Screening', ?, ?) ON CONFLICT(code) DO NOTHING`,
-        code, reqId, name.replace(/\s+/g, ' '), mobile(c(6)), up(c(4)) || 'OTHER', s(c(5)), s(c(7)), (d(c(48)) || '').slice(0, 10) || null,
+      const onbRow = joinedByName.get(norm(name));
+      const joining = (d(c(48)) || '').slice(0, 10) || null;
+      const x = await run(`INSERT INTO candidates(code, sr_no, requirement_id, name, mobile, source, consultancy_email, resume_url, joining_date, status, stage, apply_token, created_at)
+                     VALUES(?,?,?,?,?,?,?,?,?, 'Active', 'Screening', ?, ?) ON CONFLICT(code) DO NOTHING`,
+        code, num(c(2)), reqId, name.replace(/\s+/g, ' '), mobile(c(6)), up(c(4)) || 'OTHER', s(c(5)), s(c(7)), joining,
         Math.random().toString(36).slice(2, 12) + nOut, created);
       if (!x.changes) continue;
       const id = Number(x.lastInsertRowid);
-      let status = 'Active', stage = 'Screening', pendingAdded = false, lastDone = null;
-      let expected = 'S04';
-      for (const m of MAP) {
-        const planned = d(c(m.col)), actual = d(c(m.col + 1));
-        const raw = up(c(m.col + 2));
-        const result = m.res(raw, c);
-        if (actual && result) {
-          await putStep('candidate', id, m.code, { planned, actual, result, remark: m.remark?.(c), state: 'done' });
-          lastDone = { code: m.code, result, actual };
-          const opt = steps[m.code].options.find((o) => o.value === result);
-          if (opt?.outcome === 'reject') { status = 'Rejected'; stage = `Rejected at ${steps[m.code].short_name}`; }
-          if (opt?.outcome === 'drop') { status = 'Dropped'; stage = `Dropped at ${steps[m.code].short_name}`; }
-          if (opt?.outcome === 'future_hold') { status = 'Future Hold'; stage = 'Future Hold'; }
-          if (opt?.outcome === 'select') { status = 'Selected'; stage = 'Selected'; }
-          if (status !== 'Active' && status !== 'Selected') break;
-          expected = opt?.next || null;
-        } else if (!pendingAdded && status !== 'Rejected' && status !== 'Dropped' && status !== 'Future Hold') {
-          // first open step after the last done one => pending (only if it is the logical next step)
-          const isNext = !lastDone || expected === m.code || (!expected && !steps[m.code].optional);
-          if (isNext) {
-            await putStep('candidate', id, m.code, { planned: planned || lastDone?.actual || created, state: 'pending' });
-            stage = steps[m.code].short_name;
-            pendingAdded = true;
-          }
+      const s8Selected = RES.S08(c) === 'Selected' || RES.S10(c) === 'Selected';
+      const r = await replay('candidate', id, 'S04', (k, done) => {
+        if (k === 'S13') {
+          // joining date column (or an onboarding row) = joining date fixed
+          const jd = joining || (s8Selected && onbRow ? (d(onbRow(0)) || '').slice(0, 10) : null);
+          return jd ? { result: 'Date Fixed', actual: done.S12?.actual || done.S11?.actual, planned: null } : null;
         }
-      }
-      await run('UPDATE candidates SET status=?, stage=? WHERE id=?', status, stage, id);
-      if (status === 'Selected') selectedByName.set(name.toUpperCase().replace(/\s+/g, ' ').trim(), id);
+        const col = COL[k];
+        let result = RES[k](c);
+        let actual = d(c(col + 1));
+        // later evidence (joining date / onboarding row) completes a missing final result / selection mail
+        if (!result && k === 'S11' && s8Selected && (joining || onbRow)) { result = 'Selected'; actual = done.S08?.actual || done.S10?.actual; }
+        if (!result && k === 'S12' && (joining || onbRow) && done.S11?.result === 'Selected') { result = 'Not Applicable'; actual = done.S11.actual; }
+        return { planned: d(c(col)), actual, result, remark: k === 'S07' ? s(c(25)) : k === 'S08' ? s(c(31)) : null };
+      }, { start: created });
+      let status = 'Active', stage = 'Screening';
+      if (r.stopped) {
+        const st = { reject: 'Rejected', drop: 'Dropped', future_hold: 'Future Hold' }[r.stopped.outcome] || 'Active';
+        status = st; stage = `${st} at ${r.stopped.step.short_name}`;
+      } else if (r.done.S11?.result === 'Selected') { status = 'Selected'; stage = r.done.S13 ? 'Joining date fixed' : 'Selected'; }
+      const pend = await get(`SELECT s.short_name FROM step_instances si JOIN steps s ON s.code=si.step_code WHERE si.entity_type='candidate' AND si.entity_id=? AND si.state='pending' ORDER BY s.no LIMIT 1`, id);
+      if (status === 'Active' && pend) stage = pend.short_name;
+      await run('UPDATE candidates SET status=?, stage=?, joining_date=COALESCE(joining_date, ?) WHERE id=?', status, stage,
+        r.done.S13 && onbRow ? (d(onbRow(0)) || '').slice(0, 10) || null : null, id);
+      if (r.done.S13) {
+        const prev = candByName.get(norm(name));
+        if (!prev || !prev.selected) candByName.set(norm(name), { id, selected: true });
+      } else if (!candByName.has(norm(name))) candByName.set(norm(name), { id, selected: false });
       nOut++;
     }
     console.log(`Outward: ${nOut} candidates`);
 
     // ================= ONBOARDING =================
-    const onbWs = sheet('ONBOARDING FMS');
-    let nOnb = 0, unmatched = 0;
-    const OMAP = [
-      ['S14', 8, 'Done'], ['S15', 12, 'Joined'], ['S18', 16, 'Done'], ['S16', 20, 'Done'], ['S17', 20, 'Done'],
-      ['S19', 24, 'Working'], ['S20', 28, 'Filled'], ['S21', 32, 'Done'], ['S22', 36, 'Paid'],
-      ['S25', 43, null], ['S23', 47, null], ['S24', 51, null], ['S26', 55, 'Verified'],
-    ];
-    for (const c of rowsOf(onbWs, 7)) {
+    let nOnb = 0;
+    const OCOL = { S15: [8, 'Done'], S16: [12, 'Joined'], S17: [16, 'Done'], S18: [20, 'Done'], S19: [24, 'Working'], S20: [28, 'Filled'], S21: [32, 'Done'],
+      S22: [36, 'Paid'], S23: [43, 'YN'], S25: [47, 'YN'], S26: [51, 'YN'], S27: [55, 'Verified'] };
+    for (const c of onbRows) {
       const name = s(c(1));
-      if (!name) continue;
-      const key = name.toUpperCase().replace(/\s+/g, ' ').trim();
-      let candId = selectedByName.get(key);
-      if (!candId) {
-        candId = (await get(`SELECT id FROM candidates WHERE upper(name)=? ORDER BY id DESC`, key))?.id;
-      }
-      if (!candId) {
-        // onboarding row without an outward row: create the candidate so history is not lost
-        const req = await get('SELECT id FROM requirements WHERE upper(designation)=upper(?) AND upper(company)=upper(?) ORDER BY id DESC', s(c(3)) || '', s(c(4)) || '');
-        const x = await run(`INSERT INTO candidates(code, requirement_id, name, mobile, source, status, stage, created_at) VALUES(?,?,?,?,?, 'Selected', 'Selected', ?)`,
-          `OUT-X${nOnb}`, req?.id || null, name, '', up(c(2)) || 'OTHER', d(c(0)) || now());
-        candId = Number(x.lastInsertRowid);
-        unmatched++;
-      }
+      const cand = candByName.get(norm(name));
+      if (!cand) { console.warn('No outward row for joinee', name); continue; }
+      const candId = cand.id;
       if (await get('SELECT id FROM onboardings WHERE candidate_id=?', candId)) continue;
-      const cand = await get('SELECT joining_date FROM candidates WHERE id=?', candId);
-      const joining = cand.joining_date || (d(c(59)) || d(c(0)) || '').slice(0, 10) || null;
+      const joining = (d(c(0)) || d(c(59)) || '').slice(0, 10) || (await get('SELECT joining_date FROM candidates WHERE id=?', candId)).joining_date;
       const pay = up(c(39));
       const amount = num(c(40));
       const staff = up(c(42));
       const x = await run(`INSERT INTO onboardings(code, candidate_id, joining_date, checklist, agency_payment, status, created_at) VALUES(?,?,?, '{}', ?, 'Pre-Onboarding', ?)`,
-        s(c(61)) || `ONB-${nOnb + 1}`, candId, joining, amount, d(c(0)) || now());
+        s(c(61)) || `ONB-${nOnb + 1}`, candId, joining, amount, (joining ? `${joining} 10:00:00` : now()));
       const oid = Number(x.lastInsertRowid);
-      let left = staff === 'LEFT';
-      const results = {};
-      for (const [code, col, okLabel] of OMAP) {
+      const r = await replay('onboarding', oid, 'S15', (k) => {
+        if (k === 'S24') return staff ? { result: { YES: 'Yes', NO: 'No', LEFT: 'Left' }[staff] } : null;
+        const [col, ok] = OCOL[k] || [];
+        if (col == null) return null;
         const planned = d(c(col));
-        let actual = d(c(col + 1));
-        let raw = up(c(col + 2));
-        // 30/60/90 checks were often marked Yes/No without stamping the actual date
-        if (!actual && okLabel === null && raw) actual = planned;
-        let result = okLabel;
-        if (okLabel === null) result = raw.startsWith('Y') ? 'Working' : raw.startsWith('N') ? 'Left' : null;
-        if (code === 'S22') result = pay === 'DONE' ? 'Paid' : pay === 'LEFT' ? 'Not Applicable' : actual ? 'Paid' : null;
-        if (actual && result) {
-          await putStep('onboarding', oid, code, { planned, actual, result, state: 'done', remark: code === 'S22' && amount ? `₹${amount}` : null });
-          results[code] = result;
-          if (result === 'Left') left = true;
-        } else {
-          await putStep('onboarding', oid, code, { planned: planned || joining || d(c(0)) || now(), state: left && code !== 'S22' && code !== 'S26' ? 'cancelled' : 'pending' });
-        }
-      }
+        const actual = d(c(col + 1));
+        const raw = up(c(col + 2));
+        let result = actual ? ok : null;
+        if (ok === 'YN') result = raw.startsWith('Y') ? 'Working' : raw.startsWith('N') ? 'Left' : null;
+        if (k === 'S22') result = pay === 'DONE' || actual ? 'Paid' : pay === 'LEFT' ? 'Not Applicable' : null;
+        return { planned, actual, result, remark: k === 'S22' && amount ? `₹${amount}` : null };
+      }, { start: joining ? `${joining} 10:00:00` : now(), joining });
       let status = 'Pre-Onboarding';
-      if (results.S15) status = 'Joined';
-      if (results.S25 === 'Working') status = 'Retained 90';
-      if (left) status = 'Left';
+      if (r.done.S16?.result === 'Joined') status = 'Joined';
+      if (r.done.S23?.result === 'Working') status = 'Retained 90';
+      if (r.stopped?.outcome === 'left') status = 'Left';
+      if (r.stopped?.outcome === 'not_joined') status = 'Not Joined';
       await run('UPDATE onboardings SET status=? WHERE id=?', status, oid);
-      if (left) await run(`UPDATE step_instances SET state='cancelled' WHERE entity_type='onboarding' AND entity_id=? AND state='pending' AND step_code NOT IN ('S22','S26')`, oid);
-      await run('UPDATE candidates SET status=? WHERE id=?', status === 'Left' ? 'Left' : status === 'Pre-Onboarding' ? 'Selected' : 'Joined', candId);
+      await run('UPDATE candidates SET status=?, stage=? WHERE id=?', status === 'Pre-Onboarding' ? 'Selected' : status === 'Retained 90' ? 'Joined' : status,
+        status === 'Pre-Onboarding' ? 'Handed to Onboarding' : status, candId);
       nOnb++;
     }
-    console.log(`Onboarding: ${nOnb} joinees (${unmatched} created without outward match)`);
+    console.log(`Onboarding: ${nOnb} joinees`);
 
-    // requirement filled / closed
+    // requirement filled = joinees from it
     await run(`UPDATE requirements SET filled = (SELECT COUNT(*) FROM candidates c JOIN onboardings o ON o.candidate_id=c.id WHERE c.requirement_id=requirements.id AND o.status IN ('Joined','Retained 90','Left'))`);
-    await run(`UPDATE requirements SET status='Closed', closed_at=COALESCE(closed_at, created_at) WHERE status='Open' AND (filled >= openings OR EXISTS(SELECT 1 FROM candidates c WHERE c.requirement_id=requirements.id AND c.status IN ('Selected','Joined','Left')))
-         AND NOT EXISTS(SELECT 1 FROM step_instances si WHERE si.entity_type='requirement' AND si.entity_id=requirements.id AND si.state='pending')`);
 
     // ================= PAYMENTS =================
     const pp = sheet('Portal Payment');

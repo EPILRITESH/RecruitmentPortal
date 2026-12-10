@@ -68,7 +68,7 @@ r.get('/mis', async (req, res) => {
   const actual = {
     inward, inward_pending: inwardPending, outward,
     screening: res_('S04'), screening_accepted: res_('S04', 'Accepted'),
-    interview: res_('S07', 'Came'), selection: res_('S08', 'Selected') + res_('S11', 'Selected'),
+    interview: res_('S07', 'Came'), selection: res_('S11', 'Selected'),
     retention: res_('S23', 'Working'), d30: res_('S25', 'Working'), d60: res_('S26', 'Working'),
     joined: res_('S16', 'Joined'), not_joined: res_('S16', 'Not Joined'),
     hr_orientation: res_('S16', 'Joined'), accessories: res_('S18'), mis_scoring: res_('S21'), training: res_('S17'),
@@ -76,7 +76,7 @@ r.get('/mis', async (req, res) => {
   };
   const planOf = (code) => steps.find((s) => s.code === code)?.plan || 0;
   const plan = {
-    screening: planOf('S04'), interview: planOf('S07'), selection: planOf('S08'), outward_steps: steps.filter((s) => s.stage === 'outward').reduce((a, b) => a + b.plan, 0),
+    screening: planOf('S04'), interview: planOf('S07'), selection: planOf('S11'), outward_steps: steps.filter((s) => s.stage === 'outward').reduce((a, b) => a + b.plan, 0),
     hr_orientation: planOf('S16'), accessories: planOf('S18'), mis_scoring: planOf('S21'), retention: planOf('S23'),
   };
 
@@ -86,7 +86,7 @@ r.get('/mis', async (req, res) => {
     UNION ALL
     SELECT CASE si.step_code WHEN 'S07' THEN 'interview' ELSE 'selection' END, substr(si.actual_at,1,10), c.source, COUNT(*)
       FROM step_instances si JOIN candidates c ON si.entity_type='candidate' AND c.id=si.entity_id LEFT JOIN requirements r ON r.id=c.requirement_id
-      WHERE si.state='done' AND ((si.step_code='S07' AND si.result='Came') OR (si.step_code IN ('S08','S11') AND si.result='Selected'))
+      WHERE si.state='done' AND ((si.step_code='S07' AND si.result='Came') OR (si.step_code='S11' AND si.result='Selected'))
         AND si.actual_at BETWEEN ? AND ? AND (? IS NULL OR r.company=?) AND (? IS NULL OR c.source=?) GROUP BY 1, 2, 3`, from, to, ...fp, from, to, ...fp);
   const periods = {};
   const sources = new Set();
@@ -142,7 +142,7 @@ r.get('/mis/list', async (req, res) => {
   const { from, to, company, source } = filters(req.query);
   const fp = [company, company, source, source];
   const metric = req.query.metric || 'outward';
-  const STEP_METRIC = { screening: ['S04', null], interview: ['S07', 'Came'], selection: ['S08,S11', 'Selected'], retention: ['S23', 'Working'], d30: ['S25', 'Working'], d60: ['S26', 'Working'],
+  const STEP_METRIC = { screening: ['S04', null], interview: ['S07', 'Came'], selection: ['S11', 'Selected'], retention: ['S23', 'Working'], d30: ['S25', 'Working'], d60: ['S26', 'Working'],
     hr_orientation: ['S16', 'Joined'], accessories: ['S18', null], mis_scoring: ['S21', null], training: ['S17', null], joining_docs: ['S18', null], feedback: ['S20', null], pre_onboarding: ['S15', null] };
   let rows;
   if (metric === 'outward') {

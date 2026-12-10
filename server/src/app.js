@@ -2,7 +2,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { get, run, setting, setSetting } from './db.js';
-import { seedSteps, STEP_DEFS, repairStuckCandidates, migrateStepsV2 } from './workflow.js';
+import { seedSteps, STEP_DEFS, repairStuckCandidates, migrateStepsV2, syncStepDefs } from './workflow.js';
 import { seedAutomations } from './automation.js';
 import { seedTemplates } from './notify.js';
 import { requireAuth } from './auth.js';
@@ -17,7 +17,7 @@ import rescueRoutes from './routes/rescue.js';
 import misRoutes from './routes/mis.js';
 import publicRoutes from './routes/public.js';
 
-const SEED_VERSION = '5';
+const SEED_VERSION = '6';
 let ready = null;
 /** Seeding / upgrades (steps, templates, platforms, automations, default users). Runs once per process/isolate. */
 export function ensureReady() {
@@ -25,6 +25,9 @@ export function ensureReady() {
     if ((await setting('seed_version', '')) === SEED_VERSION) return;
     await migrateStepsV2();
     await seedSteps();
+    await syncStepDefs();
+    // Step 8 "Selected" now goes to Step 11 (final result) – selection messages are sent at Step 11
+    await run(`DELETE FROM automations WHERE event='S08:Selected'`);
     // keep step options / fields in line with the code (names, TAT and doers stay as edited in Settings)
     for (const s of STEP_DEFS) await run('UPDATE steps SET options=?, fields=? WHERE code=?', JSON.stringify(s.options), JSON.stringify(s.fields || []), s.code);
     await seedTemplates();

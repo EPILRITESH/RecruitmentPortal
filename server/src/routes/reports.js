@@ -23,7 +23,7 @@ export async function dashboardData({ from, to }) {
     pending_tasks: (await get(`SELECT COUNT(*) n FROM step_instances WHERE state='pending' AND planned_at <= ?`, nowS.slice(0, 10) + ' 23:59:59')).n,
     sourced_period: (await get(`SELECT COUNT(*) n FROM candidates c WHERE c.created_at BETWEEN ? AND ?`, f, t)).n,
     selected_period: (await get(`SELECT COUNT(*) n FROM step_instances si WHERE si.step_code='S11' AND si.result='Selected' AND si.actual_at BETWEEN ? AND ?`, f, t)).n,
-    joined_this_month: (await get(`SELECT COUNT(*) n FROM step_instances WHERE step_code='S15' AND result='Joined' AND actual_at >= ?`, monthStart)).n,
+    joined_this_month: (await get(`SELECT COUNT(*) n FROM step_instances WHERE step_code='S16' AND result='Joined' AND actual_at >= ?`, monthStart)).n,
     on_hold_ritesh_sir: (await get(`SELECT COUNT(*) n FROM step_instances WHERE step_code='S09' AND state='pending'`)).n,
     avg_time_to_hire_days: Math.round(((await get(`SELECT AVG(julianday(si.actual_at) - julianday(c.created_at)) d FROM step_instances si JOIN candidates c ON c.id=si.entity_id
                               WHERE si.entity_type='candidate' AND si.step_code='S11' AND si.result='Selected' AND si.actual_at BETWEEN ? AND ?`, f, t)).d || 0) * 10) / 10,
@@ -39,7 +39,7 @@ export async function dashboardData({ from, to }) {
     { stage: 'Came for Interview', value: await stepCount('S07', ['Came']) },
     { stage: 'Selected', value: await stepCount('S11', ['Selected']) },
     { stage: 'Joined', value: (await get(`SELECT COUNT(*) n FROM step_instances si JOIN onboardings o ON o.id=si.entity_id AND si.entity_type='onboarding' JOIN candidates c ON c.id=o.candidate_id
-        WHERE si.step_code='S15' AND si.result='Joined' AND c.created_at BETWEEN ? AND ?`, f, t)).n },
+        WHERE si.step_code='S16' AND si.result='Joined' AND c.created_at BETWEEN ? AND ?`, f, t)).n },
   ];
 
   const sources = await all(`SELECT c.source,
@@ -76,8 +76,8 @@ export async function dashboardData({ from, to }) {
       COUNT(*) AS selected,
       SUM(CASE WHEN o.status='Not Joined' THEN 1 ELSE 0 END) AS not_joined,
       SUM(CASE WHEN o.status IN ('Joined','Active','Retained 90','Left') THEN 1 ELSE 0 END) AS joined,
-      SUM(CASE WHEN EXISTS(SELECT 1 FROM step_instances si WHERE si.entity_type='onboarding' AND si.entity_id=o.id AND si.step_code='S23' AND si.result='Working') THEN 1 ELSE 0 END) AS d30,
-      SUM(CASE WHEN EXISTS(SELECT 1 FROM step_instances si WHERE si.entity_type='onboarding' AND si.entity_id=o.id AND si.step_code='S24' AND si.result='Working') THEN 1 ELSE 0 END) AS d60,
+      SUM(CASE WHEN EXISTS(SELECT 1 FROM step_instances si WHERE si.entity_type='onboarding' AND si.entity_id=o.id AND si.step_code='S25' AND si.result='Working') THEN 1 ELSE 0 END) AS d30,
+      SUM(CASE WHEN EXISTS(SELECT 1 FROM step_instances si WHERE si.entity_type='onboarding' AND si.entity_id=o.id AND si.step_code='S26' AND si.result='Working') THEN 1 ELSE 0 END) AS d60,
       SUM(CASE WHEN o.status='Retained 90' THEN 1 ELSE 0 END) AS d90,
       SUM(CASE WHEN o.status='Left' THEN 1 ELSE 0 END) AS left_count,
       SUM(CASE WHEN o.status IN ('Pre-Onboarding') THEN 1 ELSE 0 END) AS pending
