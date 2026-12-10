@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Search, Sparkles, Pencil, Eye, Copy, Trash2 } from 'lucide-react';
 import { api, auth, fmtDate } from '../api';
-import { useApi, Spinner, Empty, Button, PageHeader, Select, Modal, Field, ErrorBox, toast, Badge } from '../components/ui';
+import { useApi, Spinner, Empty, Button, PageHeader, Select, Modal, Field, ErrorBox, toast } from '../components/ui';
 import { useMasters } from '../components/forms';
 
 /** Create / edit one JD. Step 1: pick the company. Step 2: pick the profile – an existing JD for that
@@ -28,7 +28,7 @@ export function JDForm({ initial, onClose, onSaved }) {
       if (!live) return;
       const mine = list.find((j) => j.company === f.company);
       setOthers(list.filter((j) => j.company !== f.company && j.jd_text));
-      setF((x) => (mine ? { ...mine } : { company: x.company, profile: x.profile, jd_text: x.id ? '' : x.jd_text, experience: x.id ? '' : x.experience, qualification: x.id ? '' : x.qualification, skills: x.id ? '' : x.skills }));
+      setF((x) => (mine ? { ...mine } : { company: x.company, profile: x.profile, jd_text: x.id ? '' : x.jd_text }));
     }).catch(() => {}).finally(() => live && setLookup(false));
     return () => { live = false; };
   }, [f.company, f.profile, locked]);
@@ -41,7 +41,7 @@ export function JDForm({ initial, onClose, onSaved }) {
       toast(out._mode !== 'offline' ? 'JD written by AI – check and save' : 'Template JD created (AI offline) – edit and save');
     } catch (e) { setError(e.message); } finally { setGen(false); }
   };
-  const copyFrom = (j) => setF((x) => ({ ...x, jd_text: j.jd_text, experience: x.experience || j.experience, qualification: x.qualification || j.qualification, skills: x.skills || j.skills }));
+  const copyFrom = (j) => setF((x) => ({ ...x, jd_text: j.jd_text }));
   const save = async () => {
     setBusy(true); setError(null);
     try {
@@ -86,11 +86,6 @@ export function JDForm({ initial, onClose, onSaved }) {
                 {others.map((j) => <Button key={j.id} size="sm" variant="secondary" icon={Copy} onClick={() => copyFrom(j)}>{j.company}</Button>)}
               </div>
             )}
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <Field label="Experience"><input className="input" value={f.experience || ''} onChange={set('experience')} placeholder="e.g. 2-4 years / Fresher" /></Field>
-              <Field label="Qualification"><input className="input" value={f.qualification || ''} onChange={set('qualification')} placeholder="e.g. B.Com" /></Field>
-              <Field label="Key skills"><input className="input" value={f.skills || ''} onChange={set('skills')} placeholder="Tally, Excel, GST…" /></Field>
-            </div>
             <div className="mt-4 flex items-center justify-between">
               <div className="text-sm font-medium text-slate-700">Job description *</div>
               <Button size="sm" variant="secondary" icon={Sparkles} onClick={generate} loading={gen}>{f.jd_text ? 'Re-write with AI' : 'Create with AI'}</Button>
@@ -110,9 +105,6 @@ export function JDView({ jd, onClose, onEdit }) {
   return (
     <Modal open wide onClose={onClose} title={`${jd.profile} – ${jd.company}`}
       footer={<><Button variant="secondary" icon={Copy} onClick={copy}>Copy</Button>{onEdit && <Button icon={Pencil} onClick={onEdit}>Edit JD</Button>}</>}>
-      <div className="mb-3 flex flex-wrap gap-2 text-xs">
-        {jd.experience && <Badge color="blue">{jd.experience}</Badge>}{jd.qualification && <Badge color="purple">{jd.qualification}</Badge>}
-      </div>
       <pre className="whitespace-pre-wrap rounded-lg bg-slate-50 p-4 font-sans text-sm leading-relaxed text-slate-700">{jd.jd_text}</pre>
     </Modal>
   );
@@ -137,20 +129,19 @@ export default function JDLibrary({ embedded = false }) {
         <div className="w-56"><Select value={flt.profile} onChange={setF('profile')} placeholder="All profiles" options={profiles || []} /></div>
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input className="input pl-9" placeholder="Search profile, skills, JD text…" value={flt.q} onChange={setF('q')} />
+          <input className="input pl-9" placeholder="Search profile or JD text…" value={flt.q} onChange={setF('q')} />
         </div>
         {canEdit && <Button icon={Plus} onClick={() => setForm({})}>Create JD</Button>}
       </div>
       {loading && !data ? <Spinner /> : !data.length ? <Empty text="No JD yet – click “Create JD”." /> : (
         <div className="card overflow-x-auto">
           <table className="w-full">
-            <thead><tr><th className="th">Profile</th><th className="th">Company</th><th className="th">Experience</th><th className="th text-right">Used in inward</th><th className="th">Updated</th><th className="th" /></tr></thead>
+            <thead><tr><th className="th">Profile</th><th className="th">Company</th><th className="th text-right">Used in inward</th><th className="th">Updated</th><th className="th" /></tr></thead>
             <tbody>
               {data.map((j) => (
                 <tr key={j.id} className="hover:bg-slate-50">
                   <td className="td"><button className="link" onClick={() => setView(j)}>{j.profile}</button></td>
                   <td className="td text-sm">{j.company}</td>
-                  <td className="td text-sm">{j.experience || '—'}</td>
                   <td className="td text-right tabular-nums">{j.used}</td>
                   <td className="td whitespace-nowrap text-xs text-slate-500">{fmtDate(j.updated_at || j.created_at, false)}<div>{j.created_by_name}</div></td>
                   <td className="td whitespace-nowrap text-right">
