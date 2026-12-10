@@ -6,7 +6,6 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Looker from './pages/Looker';
 import Rescue from './pages/Rescue';
-import JDLibrary from './pages/JDLibrary';
 import Requirements from './pages/Requirements';
 import RequirementDetail from './pages/RequirementDetail';
 import Candidates from './pages/Candidates';
@@ -39,7 +38,7 @@ export default function App() {
           <Route path="/looker" element={<Looker />} />
           <Route path="/tasks" element={<Navigate to="/looker" replace />} />
           <Route path="/rescue" element={<Rescue />} />
-          <Route path="/jd" element={<JDLibrary />} />
+          <Route path="/jd" element={<Navigate to="/requirements?view=jd" replace />} />
           <Route path="/requirements" element={<Requirements />} />
           <Route path="/requirements/:id" element={<RequirementDetail />} />
           <Route path="/candidates" element={<Candidates />} />

@@ -4,9 +4,12 @@ import { Plus, Search, Download } from 'lucide-react';
 import { exportUrl, fmtDate } from '../api';
 import { useApi, Spinner, Empty, Button, PageHeader, Select, StatusBadge, Badge, Tabs } from '../components/ui';
 import { RequirementForm, useMasters } from '../components/forms';
+import JDLibrary from './JDLibrary';
 
 export default function Requirements() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const section = params.get('view') === 'jd' ? 'jd' : 'req';
+  const setSection = (v) => setParams(v === 'jd' ? { view: 'jd' } : {}, { replace: true });
   const [status, setStatus] = useState(params.get('status') || 'Open');
   const [company, setCompany] = useState('');
   const [q, setQ] = useState('');
@@ -17,11 +20,19 @@ export default function Requirements() {
 
   return (
     <div>
-      <PageHeader title="Inward – Requirements" subtitle="Vacancies raised by HODs. JD comes from the JD Library. Each one runs Step 1 (Checklist) → Step 2 (Job posting) → Step 3 (PC verification)."
-        actions={<>
+      <PageHeader title="Inward" subtitle={section === 'jd' ? 'JD Library – select the company, then create the Job Description or update the existing one. A new requirement for the same company + profile picks it up automatically.'
+          : 'Vacancies raised by HODs. JD comes from the JD Library. Each one runs Step 1 (Checklist) → Step 2 (Job posting) → Step 3 (PC verification).'}
+        actions={section === 'req' && <>
           <a href={exportUrl('requirements')}><Button variant="secondary" icon={Download}>Export</Button></a>
           <Button icon={Plus} onClick={() => setOpen(true)}>New requirement</Button>
         </>} />
+      <div className="mb-5 flex gap-1 border-b border-slate-200">
+        {[['req', 'Requirements'], ['jd', 'JD Library']].map(([v, l]) => (
+          <button key={v} onClick={() => setSection(v)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${section === v ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{l}</button>
+        ))}
+      </div>
+      {section === 'jd' ? <JDLibrary embedded /> : <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs value={status} onChange={setStatus} tabs={[{ value: 'Open', label: 'Open' }, { value: 'On Hold', label: 'On hold' }, { value: 'Closed', label: 'Closed' }, { value: '', label: 'All' }]} />
         <div className="w-52"><Select value={company} onChange={(e) => setCompany(e.target.value)} placeholder="All companies" options={names('company')} /></div>
@@ -55,6 +66,7 @@ export default function Requirements() {
           </table>
         </div>
       )}
+      </>}
       {open && <RequirementForm open onClose={() => setOpen(false)} onSaved={(r) => { reload(); if (r?.id) nav(`/requirements/${r.id}`); }} />}
     </div>
   );
