@@ -1,6 +1,6 @@
 // Rescue board (late steps + PC follow-ups) and plan-vs-actual performance per person / step.
 import { Router } from 'express';
-import { all, get, run, now, nowWall, parse, logActivity } from '../db.js';
+import { all, get, run, now, logActivity } from '../db.js';
 import { requireAuth, requireRole } from '../auth.js';
 import { getSteps, httpError } from '../workflow.js';
 
@@ -18,19 +18,22 @@ const ENT_COLS = `COALESCE(rq.code, c.code, o.code) AS record_code,
   COALESCE(rq.designation || ' – ' || rq.company, c.name, oc.name) AS name,
   COALESCE(c.mobile, oc.mobile) AS mobile, COALESCE(cr.designation, ocr.designation) AS designation`;
 
+// A step moves to the Rescue Board only once its planned DATE has passed and it is still not done.
+// Delay = whole calendar days since the planned date (planned yesterday = 1 day late).
+export const daysLate = (planned, today) => Math.round((Date.parse(today) - Date.parse(String(planned).slice(0, 10))) / 864e5);
+
 // Every late pending step, grouped by stage → step (like the RESCUE sheet: Planned / Delay / Follow-1 / Follow-2)
 r.get('/rescue', async (req, res) => {
   const rows = await all(`SELECT si.id, si.entity_type, si.entity_id, si.step_code, si.planned_at, si.follow1_at, si.follow2_at, si.follow_remark, si.follow_ups,
       s.no, s.stage, s.short_name, s.name AS step_name, s.doer_role, s.options, s.fields, u.name AS doer_name, ${ENT_COLS}
     FROM step_instances si JOIN steps s ON s.code=si.step_code LEFT JOIN users u ON u.id=s.doer_user_id ${ENT_JOIN}
-    WHERE si.state='pending' AND si.planned_at < ? ORDER BY s.no, si.planned_at`, now());
-  const nowD = nowWall();
+    WHERE si.state='pending' AND si.planned_at IS NOT NULL AND substr(si.planned_at,1,10) < ? ORDER BY s.no, si.planned_at`, now().slice(0, 10));
   const today = now().slice(0, 10);
   const steps = await getSteps();
   const out = { inward: [], outward: [], onboarding: [] };
   for (const s of steps) {
     const items = rows.filter((x) => x.step_code === s.code).map((x) => {
-      const delay_days = Math.max(0, Math.floor((nowD - parse(x.planned_at)) / 864e5));
+      const delay_days = daysLate(x.planned_at, today);
       const nextFollow = x.follow2_at || x.follow1_at;
       return { ...x, options: JSON.parse(x.options || '[]'), fields: JSON.parse(x.fields || '[]'), delay_days,
         follow_due: !!nextFollow && nextFollow.slice(0, 10) <= today };
@@ -67,7 +70,7 @@ r.get('/performance', async (req, res) => {
     WHERE si.state='done' AND si.actual_at BETWEEN ? AND ? GROUP BY si.done_by ORDER BY done DESC`, ...range);
   const pending = await all(`SELECT COALESCE(u.name, s.doer_role) AS doer, COUNT(*) AS overdue
     FROM step_instances si JOIN steps s ON s.code=si.step_code LEFT JOIN users u ON u.id=s.doer_user_id
-    WHERE si.state='pending' AND si.planned_at < ? GROUP BY 1`, now());
+    WHERE si.state='pending' AND substr(si.planned_at,1,10) < ? GROUP BY 1`, now().slice(0, 10));
   const bySteps = await all(`SELECT s.code, s.no, s.short_name, s.stage, COUNT(*) AS done,
       SUM(CASE WHEN COALESCE(si.delay_hours,0) <= 0 THEN 1 ELSE 0 END) AS on_time,
       ROUND(AVG(CASE WHEN si.delay_hours > 0 THEN si.delay_hours END) / 24.0, 1) AS avg_late_days

@@ -253,7 +253,7 @@ export default function Looker() {
               { label: 'Step', render: (x) => `Step ${x.no} – ${x.short_name}` },
               { label: 'Doer', render: (x) => x.doer_name || x.doer_role },
               { label: 'Planned', render: (x) => fmtDate(x.planned_at, false) },
-              { label: 'Delay', render: (x) => <span className="font-semibold text-rose-700">{x.delay_days}d</span> },
+              { label: 'Delay', render: (x) => <span className="font-semibold text-rose-700">{x.delay_days} {x.delay_days === 1 ? 'day' : 'days'}</span> },
               { label: 'Follow-1', render: (x) => (x.follow1_at ? <span className={x.follow_due && !x.follow2_at ? 'font-semibold text-rose-700' : ''}>{fmtDate(x.follow1_at, false)}</span> : '—') },
               { label: 'Follow-2', render: (x) => (x.follow2_at ? <span className={x.follow_due ? 'font-semibold text-rose-700' : ''}>{fmtDate(x.follow2_at, false)}</span> : '—') },
             ]} />

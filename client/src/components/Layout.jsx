@@ -9,7 +9,7 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/looker', label: 'Looker', icon: ListChecks, badge: 'tasks' },
   { to: '/fms', label: 'FMS', icon: Table2 },
-  { to: '/rescue', label: 'Rescue Board', icon: Siren, badge: 'overdue' },
+  { to: '/rescue', label: 'Rescue Board', icon: Siren, badge: 'rescue' },
   { section: 'Recruitment' },
   { to: '/requirements', label: 'Inward – Requirements', icon: ClipboardList },
   { to: '/candidates', label: 'Outward – Candidates', icon: Users },
@@ -30,7 +30,7 @@ export default function Layout() {
 
   useEffect(() => {
     setOpen(false);
-    api('/tasks/summary').then((s) => setCounts((c) => ({ ...c, tasks: s.overdue + s.today, overdue: s.overdue }))).catch(() => {});
+    api('/tasks/summary').then((s) => setCounts((c) => ({ ...c, tasks: s.overdue + s.today, overdue: s.overdue, rescue: s.rescue }))).catch(() => {});
   }, [loc.pathname]);
 
   const logout = () => { auth.clear(); nav('/login'); };
@@ -57,7 +57,7 @@ export default function Layout() {
             <n.icon className="h-4 w-4 shrink-0" />
             <span className="flex-1 truncate">{n.label}</span>
             {n.badge && counts[n.badge] > 0 && (
-              <span className={`rounded-full px-1.5 text-[11px] font-semibold ${n.badge === 'overdue' ? 'bg-rose-500 text-white' : 'bg-indigo-500 text-white'}`}>{counts[n.badge]}</span>
+              <span className={`rounded-full px-1.5 text-[11px] font-semibold ${n.badge === 'rescue' ? 'bg-rose-500 text-white' : 'bg-indigo-500 text-white'}`}>{counts[n.badge]}</span>
             )}
           </NavLink>
         ))}

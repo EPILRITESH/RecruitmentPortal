@@ -32,6 +32,8 @@ r.get('/tasks/summary', async (req, res) => {
     overdue: mine.filter((t) => t.planned_at < nowS).length,
     today: mine.filter((t) => t.planned_at >= nowS && t.planned_at <= endToday).length,
     upcoming: mine.filter((t) => t.planned_at > endToday).length,
+    // whole team: steps on the Rescue Board (planned date passed, still not done)
+    rescue: (await get(`SELECT COUNT(*) AS n FROM step_instances WHERE state='pending' AND substr(planned_at,1,10) < ?`, nowS.slice(0, 10))).n,
   });
 });
 r.post('/tasks/:id/complete', async (req, res) => {

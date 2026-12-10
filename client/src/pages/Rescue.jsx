@@ -66,7 +66,7 @@ function StageGrid({ title, blocks, onFollow, onUpdate, canFollow }) {
                       </button>
                       <Link to={LINK[x.entity_type] + x.entity_id} className="block max-w-[150px] truncate text-[11px] text-indigo-700 hover:underline" title={x.name}>{x.record_code} · {x.name}</Link>
                     </td>,
-                    <td key={b.code + 'd'} className={`border-b border-l border-slate-100 px-2 py-1 text-center align-top font-semibold ${x.delay_days > 7 ? 'text-rose-600' : 'text-amber-700'}`}>{x.delay_days}</td>,
+                    <td key={b.code + 'd'} className={`border-b border-l border-slate-100 px-2 py-1 text-center align-top whitespace-nowrap font-semibold ${x.delay_days > 7 ? 'text-rose-600' : 'text-amber-700'}`}>{x.delay_days} {x.delay_days === 1 ? 'day' : 'days'}</td>,
                     <td key={b.code + 'f1'} className={`min-w-[86px] border-b border-l border-slate-100 px-2 py-1 align-top ${x.follow1_at && !x.follow2_at && x.follow_due ? 'bg-rose-50' : ''}`}>
                       {x.follow1_at ? d(x.follow1_at) : canFollow ? <button className="text-indigo-700 underline" onClick={() => onFollow(x)}>Set</button> : ''}
                     </td>,
@@ -97,7 +97,7 @@ export default function Rescue() {
 
   return (
     <div>
-      <PageHeader title="Rescue Board" subtitle="Every late step, like the RESCUE sheet. PC sets Follow-1 date; if the step is still not done on that date, PC sets Follow-2. Red cell = follow-up date reached."
+      <PageHeader title="Rescue Board" subtitle="A step comes here automatically once its planned date has passed and it is still not done – Delay shows how many days late it is. PC sets Follow-1 date; if the step is still not done on that date, PC sets Follow-2. Red cell = follow-up date reached."
         actions={<Badge color={dueFollow ? 'red' : 'green'}><Siren className="h-3.5 w-3.5" />{dueFollow} follow-ups due</Badge>} />
       <div className="mb-4">
         <Tabs value={stage} onChange={setStage} tabs={[
