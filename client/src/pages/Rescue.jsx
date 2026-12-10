@@ -10,7 +10,7 @@ const LINK = { requirement: '/requirements/', candidate: '/candidates/', onboard
 const d = (s) => (s ? fmtDate(s, false) : '');
 const iso = (x) => x.toISOString().slice(0, 10);
 
-function FollowModal({ item, onClose, onDone }) {
+export function FollowModal({ item, onClose, onDone }) {
   const slot = item.follow1_at ? 2 : 1;
   const t = new Date(); t.setDate(t.getDate() + 1);
   const [date, setDate] = useState(iso(t));
