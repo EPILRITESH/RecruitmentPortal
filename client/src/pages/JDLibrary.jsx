@@ -7,7 +7,9 @@ import { useMasters } from '../components/forms';
 /** Create / edit one JD: company + profile, then write it by hand or with AI. */
 export function JDForm({ initial, onClose, onSaved }) {
   const { names } = useMasters();
+  const { data: profiles } = useApi('/jds/profiles');
   const [f, setF] = useState({ ...initial });
+  const [newProfile, setNewProfile] = useState(false);
   const [busy, setBusy] = useState(false);
   const [gen, setGen] = useState(false);
   const [error, setError] = useState(null);
@@ -36,8 +38,14 @@ export function JDForm({ initial, onClose, onSaved }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Company *"><Select value={f.company || ''} onChange={set('company')} placeholder="Select company" options={names('company')} /></Field>
         <Field label="Profile *">
-          <input className="input" list="dl-profile" value={f.profile || ''} onChange={set('profile')} placeholder="e.g. ACCOUNTANT" />
-          <datalist id="dl-profile">{names('designation').map((d) => <option key={d} value={d} />)}</datalist>
+          {newProfile || (f.profile && !(profiles || []).includes(String(f.profile).toUpperCase()) && profiles)
+            ? <div className="flex gap-2">
+                <input className="input" autoFocus value={f.profile || ''} onChange={(e) => setF({ ...f, profile: e.target.value.toUpperCase() })} placeholder="Type new profile, e.g. ACCOUNTANT" />
+                <Button size="sm" variant="ghost" onClick={() => { setNewProfile(false); setF({ ...f, profile: '' }); }}>List</Button>
+              </div>
+            : <Select value={f.profile || ''} placeholder={profiles ? 'Select profile' : 'Loading…'}
+                onChange={(e) => (e.target.value === '__new' ? (setNewProfile(true), setF({ ...f, profile: '' })) : setF({ ...f, profile: e.target.value }))}
+                options={[...(profiles || []), { value: '__new', label: '+ New profile…' }]} />}
         </Field>
         <Field label="Experience"><input className="input" value={f.experience || ''} onChange={set('experience')} placeholder="e.g. 2-4 years / Fresher" /></Field>
         <Field label="Qualification"><input className="input" value={f.qualification || ''} onChange={set('qualification')} placeholder="e.g. B.Com" /></Field>
@@ -69,6 +77,7 @@ export function JDView({ jd, onClose, onEdit }) {
 
 export default function JDLibrary() {
   const { names } = useMasters();
+  const { data: profiles, reload: reloadProfiles } = useApi('/jds/profiles');
   const [flt, setFlt] = useState({ company: '', profile: '', q: '' });
   const [form, setForm] = useState(null);
   const [view, setView] = useState(null);
@@ -83,7 +92,7 @@ export default function JDLibrary() {
         actions={canEdit && <Button icon={Plus} onClick={() => setForm({})}>Create JD</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="w-52"><Select value={flt.company} onChange={setF('company')} placeholder="All companies" options={names('company')} /></div>
-        <div className="w-56"><Select value={flt.profile} onChange={setF('profile')} placeholder="All profiles" options={[...new Set((data || []).map((j) => j.profile))].sort()} /></div>
+        <div className="w-56"><Select value={flt.profile} onChange={setF('profile')} placeholder="All profiles" options={profiles || []} /></div>
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input className="input pl-9" placeholder="Search profile, skills, JD text…" value={flt.q} onChange={setF('q')} />
@@ -112,7 +121,7 @@ export default function JDLibrary() {
           </table>
         </div>
       )}
-      {form && <JDForm initial={form} onClose={() => setForm(null)} onSaved={reload} />}
+      {form && <JDForm initial={form} onClose={() => setForm(null)} onSaved={() => { reload(); reloadProfiles(); }} />}
       {view && <JDView jd={view} onClose={() => setView(null)} onEdit={canEdit ? () => { setForm(view); setView(null); } : null} />}
     </div>
   );

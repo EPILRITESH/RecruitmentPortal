@@ -31,6 +31,14 @@ r.get('/jds', async (req, res) => {
     FROM jds j LEFT JOIN users u ON u.id=j.created_by WHERE ${where.join(' AND ')} ORDER BY j.company, j.profile`, ...p));
 });
 
+// every known profile: designation master + inward designations + JD profiles
+r.get('/jds/profiles', async (req, res) => {
+  const rows = await all(`SELECT UPPER(TRIM(name)) AS p FROM masters WHERE type='designation' AND active=1
+    UNION SELECT UPPER(TRIM(designation)) FROM requirements WHERE designation IS NOT NULL AND TRIM(designation)<>''
+    UNION SELECT UPPER(TRIM(profile)) FROM jds WHERE active=1 ORDER BY 1`);
+  res.json(rows.map((x) => x.p).filter(Boolean));
+});
+
 r.get('/jds/match', async (req, res) => res.json(await findJD(req.query.company, req.query.designation)));
 
 r.get('/jds/:id', async (req, res) => {
