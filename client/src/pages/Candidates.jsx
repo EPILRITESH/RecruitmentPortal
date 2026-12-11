@@ -5,6 +5,7 @@ import { exportUrl, fmtDate } from '../api';
 import { useApi, Spinner, Empty, Button, PageHeader, Select, StatusBadge, Tabs, Badge } from '../components/ui';
 import { CandidateForm, useMasters } from '../components/forms';
 import { StepStrip, StepLegend } from '../components/workflow';
+import FmsSheet, { ViewSwitch } from '../components/FmsSheet';
 import { ImportModal, ResumeBulkModal, BulkBar } from '../components/BulkTools';
 
 function scoreColor(s) { return s == null ? 'slate' : s >= 70 ? 'green' : s >= 45 ? 'amber' : 'red'; }
@@ -41,7 +42,9 @@ function Pipeline({ rows, steps }) {
 }
 
 export default function Candidates() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const mode = params.get('view') === 'list' ? 'list' : 'sheet';
+  const setMode = (v) => setParams(v === 'sheet' ? {} : { view: v }, { replace: true });
   const [view, setView] = useState('list');
   const [status, setStatus] = useState(params.get('status') || 'Active');
   const [source, setSource] = useState('');
@@ -57,12 +60,14 @@ export default function Candidates() {
 
   return (
     <div>
-      <PageHeader title="Outward – Candidates" subtitle="Every candidate from every source, with their current step. Duplicate mobiles are flagged automatically."
+      <PageHeader title="Outward – Candidates" subtitle={mode === 'sheet' ? 'Outward FMS – every candidate with all steps 4–14: Planned, Actual, Status and Delay (days).' : 'Every candidate from every source. Duplicate mobiles are flagged automatically.'}
         actions={<>
           <a href={exportUrl('candidates')}><Button variant="secondary" icon={Download}>Export</Button></a>
           <Button variant="secondary" icon={FileSpreadsheet} onClick={() => setModal('import')}>Import candidates</Button>
           <Button icon={Plus} onClick={() => setOpen(true)}>Add candidate</Button>
         </>} />
+      <ViewSwitch value={mode} onChange={setMode} options={[['sheet', 'Step sheet (FMS)'], ['list', 'Candidates list']]} />
+      {mode === 'sheet' ? <FmsSheet stage="outward" /> : <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs value={status} onChange={setStatus} tabs={['Active', 'Selected', 'Joined', 'Future Hold', 'Rejected', 'Dropped', 'Left'].map((s) => ({ value: s, label: s })).concat([{ value: '', label: 'All' }])} />
         <div className="w-44"><Select value={source} onChange={(e) => setSource(e.target.value)} placeholder="All sources" options={names('source')} /></div>
@@ -103,6 +108,7 @@ export default function Candidates() {
           {rows.length >= 500 && <div className="p-3 text-center text-xs text-slate-400">Showing latest 500 – use search or filters.</div>}
         </div>
       )}
+      </>}
       {modal === 'import' && <ImportModal open onClose={() => setModal(null)} onDone={reload} onSwitch={() => setModal('resumes')} />}
       {modal === 'resumes' && <ResumeBulkModal open onClose={() => setModal(null)} onDone={reload} onSwitch={() => setModal('import')} />}
       {open && <CandidateForm open onClose={() => setOpen(false)} onSaved={(r) => { reload(); if (r?.id) nav(`/candidates/${r.id}`); }} />}

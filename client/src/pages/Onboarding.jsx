@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, Download } from 'lucide-react';
 import { exportUrl, fmtDate, inr } from '../api';
 import { StepStrip, StepLegend } from '../components/workflow';
+import FmsSheet, { ViewSwitch } from '../components/FmsSheet';
 import { useApi, Spinner, Empty, PageHeader, StatusBadge, Tabs, Button, Badge } from '../components/ui';
 
 export default function Onboarding() {
+  const [params, setParams] = useSearchParams();
+  const mode = params.get('view') === 'list' ? 'list' : 'sheet';
+  const setMode = (v) => setParams(v === 'sheet' ? {} : { view: v }, { replace: true });
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
   const nav = useNavigate();
@@ -15,6 +19,8 @@ export default function Onboarding() {
     <div>
       <PageHeader title="Onboarding" subtitle="Selected candidates – pre-onboarding, Day 1, documents, training, 6-day follow-up and 30 / 60 / 90-day retention checks. All dates are planned from the joining date."
         actions={<a href={exportUrl('onboardings')}><Button variant="secondary" icon={Download}>Export</Button></a>} />
+      <ViewSwitch value={mode} onChange={setMode} options={[['sheet', 'Step sheet (FMS)'], ['list', 'Onboarding list']]} />
+      {mode === 'sheet' ? <FmsSheet stage="onboarding" /> : <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs value={status} onChange={setStatus} tabs={[{ value: '', label: 'All' }, ...['Pre-Onboarding', 'Joined', 'Retained 90', 'Left', 'Not Joined'].map((s) => ({ value: s, label: s }))]} />
         <div className="relative min-w-[200px] flex-1">
@@ -51,6 +57,7 @@ export default function Onboarding() {
           </table>
         </div>
       )}
+      </>}
     </div>
   );
 }

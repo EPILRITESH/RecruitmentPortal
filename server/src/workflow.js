@@ -513,7 +513,13 @@ export function flowStatuses(stageSteps, instByCode, nowStr = now()) {
       status = o && TERMINAL.includes(o.outcome) && o.outcome !== 'replan' ? 'rejected' : 'done';
     } else if (i?.state === 'pending') status = i.planned_at && i.planned_at.slice(0, 10) < today ? 'late' : 'progress';
     else if (!i && upcoming.has(st.code)) status = 'pending';
-    return { code: st.code, no: st.no, name: st.short_name, status, result: i?.result || null, planned_at: i?.planned_at || null, actual_at: i?.actual_at || null };
+    // delay in whole days: done → actual date − planned date; still open → today − planned date
+    let delay_days = null;
+    if (i?.planned_at && (status === 'done' || status === 'rejected' || status === 'late')) {
+      const end = i.state === 'done' ? (i.actual_at || '').slice(0, 10) : today;
+      if (end) delay_days = Math.max(0, Math.round((Date.parse(end) - Date.parse(i.planned_at.slice(0, 10))) / 864e5));
+    }
+    return { code: st.code, no: st.no, name: st.short_name, status, result: i?.result || null, planned_at: i?.planned_at || null, actual_at: i?.actual_at || null, delay_days, id: i?.id || null };
   });
 }
 

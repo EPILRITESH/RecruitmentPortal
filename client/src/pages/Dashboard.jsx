@@ -112,8 +112,8 @@ export default function Dashboard() {
         <section>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Right now</h2>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-            <Stat icon={ClipboardList} label="Open requirements" value={k.open_requirements} sub={`${k.open_positions} positions to fill`} onClick={() => nav('/requirements?status=Open')} />
-            <Stat icon={Users} tone="sky" label="Candidates in pipeline" value={k.active_candidates} onClick={() => nav('/candidates?status=Active')} />
+            <Stat icon={ClipboardList} label="Open requirements" value={k.open_requirements} sub={`${k.open_positions} positions to fill`} onClick={() => nav('/requirements?view=list&status=Open')} />
+            <Stat icon={Users} tone="sky" label="Candidates in pipeline" value={k.active_candidates} onClick={() => nav('/candidates?view=list&status=Active')} />
             <Stat icon={AlertTriangle} tone="red" label="Overdue steps (team)" value={k.overdue_tasks} sub={`${k.pending_tasks} due incl. today`} onClick={() => nav('/rescue')} />
             <Stat icon={CalendarClock} tone="amber" label="Interviews today" value={k.interviews_today} />
             <Stat icon={PauseCircle} tone="amber" label="Waiting for Ritesh Sir" value={k.on_hold_ritesh_sir} sub="hold decisions" onClick={() => nav('/looker')} />

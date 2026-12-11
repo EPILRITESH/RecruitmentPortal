@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { CheckCircle2, Circle, Clock, XCircle, MinusCircle, AlertTriangle } from 'lucide-react';
 import { api, fmtDate } from '../api';
 import { Modal, Button, Field, ErrorBox, Badge, toast } from './ui';
 
@@ -50,48 +49,60 @@ export function StepLegend() {
   );
 }
 
+const dayDiff = (a, b) => Math.max(0, Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 864e5));
+
+/** Full step-wise history of one record, in the FMS sheet format: Step · Planned · Actual · Status · Delay */
 export function StepTracker({ steps, onAction }) {
+  const today = new Date().toISOString().slice(0, 10);
   return (
-    <ol className="relative">
-      {steps.map((s, idx) => {
-        const i = s.instance;
-        const status = s.status || (i?.state === 'done' ? 'done' : i?.state === 'pending' ? 'progress' : 'na');
-        const st = FLOW_STATUS[status] || FLOW_STATUS.na;
-        const overdue = status === 'late';
-        const Icon = status === 'done' ? CheckCircle2 : status === 'rejected' ? XCircle : status === 'late' ? AlertTriangle
-          : status === 'progress' ? Clock : status === 'na' ? MinusCircle : Circle;
-        const dim = status === 'na' || status === 'pending';
-        return (
-          <li key={s.code} className="relative flex gap-3 pb-4 last:pb-0">
-            {idx < steps.length - 1 && <span className="absolute left-[11px] top-6 h-full w-px bg-slate-200" />}
-            <Icon className={`relative z-10 mt-0.5 h-6 w-6 shrink-0 bg-white ${st.icon}`} />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-slate-400">Step {s.no}</span>
-                <span className={`text-sm font-medium ${dim ? 'text-slate-400' : 'text-slate-800'}`}>{s.name}</span>
-                <Badge color={st.color}>{st.label}</Badge>
-                {i?.result && <Badge color={status === 'rejected' ? 'red' : status === 'done' ? 'green' : 'slate'}>{i.result}</Badge>}
-              </div>
-              <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-slate-500">
-                <span>Doer: {s.doer_name || s.doer_role}</span>
-                {i?.planned_at && <span>Planned: {fmtDate(i.planned_at)}</span>}
-                {i?.actual_at && <span>Actual: {fmtDate(i.actual_at)}</span>}
-                {i?.state === 'done' && i.delay_hours != null && <span className={i.delay_hours > 0 ? 'text-rose-600' : 'text-emerald-600'}>{delayText(i.delay_hours)}</span>}
-                {i?.done_by_name && <span>by {i.done_by_name}</span>}
-              </div>
-              {i?.remark && <div className="mt-1 rounded bg-slate-50 px-2 py-1 text-xs text-slate-600">{i.remark}</div>}
-              {i?.state === 'pending' && onAction && (
-                <div className="mt-2">
-                  <Button size="sm" variant={overdue ? 'danger' : 'primary'} onClick={() => onAction({ ...i, step_name: s.name, short_name: s.short_name, options: s.options, fields: s.fields, step_code: s.code })}>
-                    {overdue ? 'Overdue – update now' : 'Update this step'}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="-mx-1 overflow-x-auto">
+      <table className="w-full border-separate border-spacing-0 text-[13px]">
+        <thead>
+          <tr className="text-left text-[11px] font-bold uppercase text-slate-900">
+            <th className="rounded-tl bg-[#6aa84f] px-2 py-1.5">Step</th>
+            <th className="bg-[#e6907a] px-2 py-1.5">Planned</th>
+            <th className="bg-[#e6907a] px-2 py-1.5">Actual</th>
+            <th className="bg-[#e6907a] px-2 py-1.5">Status</th>
+            <th className="bg-[#e6907a] px-2 py-1.5 text-center">Delay (days)</th>
+            <th className="rounded-tr bg-[#e6907a] px-2 py-1.5">Doer</th>
+          </tr>
+        </thead>
+        <tbody>
+          {steps.map((s) => {
+            const i = s.instance;
+            const status = s.status || (i?.state === 'done' ? 'done' : i?.state === 'pending' ? 'progress' : 'na');
+            const st = FLOW_STATUS[status] || FLOW_STATUS.na;
+            const open = i?.state === 'pending';
+            const delay = i?.planned_at && (i.state === 'done' ? (i.actual_at ? dayDiff(i.planned_at, i.actual_at) : null) : status === 'late' ? dayDiff(i.planned_at, today) : null);
+            const dim = status === 'na' || status === 'pending';
+            const label = (status === 'done' || status === 'rejected') && i?.result ? i.result : st.label.replace(' (late)', '');
+            const tone = status === 'done' && /hold/i.test(i?.result || '') ? 'bg-yellow-300 text-slate-900'
+              : { done: 'bg-emerald-100 text-emerald-800', rejected: 'bg-rose-500 text-white', progress: 'bg-amber-100 text-amber-800', late: 'bg-rose-100 text-rose-700', pending: 'bg-slate-50 text-slate-500', na: 'text-slate-300' }[status];
+            return (
+              <tr key={s.code} className={`align-top ${open ? 'bg-amber-50/40' : ''}`}>
+                <td className="border-b border-slate-100 px-2 py-2">
+                  <div className={dim ? 'text-slate-400' : 'font-medium text-slate-800'}><span className="mr-1 text-xs font-semibold text-slate-400">{s.no}.</span>{s.name}</div>
+                  {i?.remark && <div className="mt-1 rounded bg-slate-50 px-2 py-0.5 text-xs text-slate-600">{i.remark}</div>}
+                  {open && onAction && (
+                    <Button className="mt-1.5" size="sm" variant={status === 'late' ? 'danger' : 'primary'} onClick={() => onAction({ ...i, step_name: s.name, short_name: s.short_name, options: s.options, fields: s.fields, step_code: s.code })}>
+                      {status === 'late' ? 'Overdue – update now' : 'Update this step'}
+                    </Button>
+                  )}
+                </td>
+                <td className="whitespace-nowrap border-b border-slate-100 px-2 py-2 text-xs">{i?.planned_at ? fmtDate(i.planned_at) : <span className="text-slate-300">—</span>}</td>
+                <td className="whitespace-nowrap border-b border-slate-100 px-2 py-2 text-xs">{i?.actual_at ? fmtDate(i.actual_at) : <span className="text-slate-300">—</span>}</td>
+                <td className="border-b border-slate-100 px-2 py-2">
+                  <span className={`inline-block whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
+                  {(status === 'done' || status === 'rejected') && <div className="mt-0.5 text-[10px] text-slate-400">{st.label}</div>}
+                </td>
+                <td className={`border-b border-slate-100 px-2 py-2 text-center tabular-nums ${delay > 0 ? 'bg-rose-100 font-semibold text-rose-700' : 'text-slate-400'}`}>{delay == null ? '' : delay}</td>
+                <td className="whitespace-nowrap border-b border-slate-100 px-2 py-2 text-xs text-slate-500">{i?.done_by_name || s.doer_name || s.doer_role}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

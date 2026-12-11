@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { all, get, now, parse, fmt } from '../db.js';
 import { requireAuth } from '../auth.js';
-import { getSteps } from '../workflow.js';
+import { getSteps, flowStatuses } from '../workflow.js';
 
 const r = Router();
 r.use(requireAuth);
@@ -171,24 +171,30 @@ r.get('/fms/:stage', async (req, res) => {
   const steps = await getSteps(stage);
   const { from, to, company, source } = filters(req.query);
   const status = req.query.status || 'open';
-  const limit = Math.min(Number(req.query.limit) || 200, 500);
+  const limit = Math.min(Number(req.query.limit) || 300, 1000);
+  const q = req.query.q ? `%${req.query.q}%` : null;
   let base;
   if (stage === 'inward') {
     base = { sql: `SELECT id, code, designation || ' – ' || company AS name, requirement_by AS source, company, designation, status, created_at FROM requirements
-      WHERE created_at BETWEEN ? AND ? AND (? IS NULL OR company=?) ${status === 'open' ? `AND status IN ('Open','On Hold')` : ''} ORDER BY id DESC LIMIT ${limit}`, p: [from, to, company, company], et: 'requirement' };
+      WHERE created_at BETWEEN ? AND ? AND (? IS NULL OR company=?) ${status === 'open' ? `AND status IN ('Open','On Hold')` : status === 'closed' ? `AND status NOT IN ('Open','On Hold')` : ''} AND (? IS NULL OR code LIKE ? OR designation LIKE ? OR company LIKE ?) ORDER BY id DESC LIMIT ${limit}`, p: [from, to, company, company, q, q, q, q], et: 'requirement' };
   } else if (stage === 'outward') {
     base = { sql: `SELECT c.id, c.code, c.name, c.source, r.company, r.designation, c.status, c.created_at FROM candidates c LEFT JOIN requirements r ON r.id=c.requirement_id
-      WHERE c.created_at BETWEEN ? AND ? AND (? IS NULL OR r.company=?) AND (? IS NULL OR c.source=?) ${status === 'open' ? `AND c.status IN ('Active','Selected')` : ''} ORDER BY c.id DESC LIMIT ${limit}`, p: [from, to, company, company, source, source], et: 'candidate' };
+      WHERE c.created_at BETWEEN ? AND ? AND (? IS NULL OR r.company=?) AND (? IS NULL OR c.source=?) ${status === 'open' ? `AND c.status IN ('Active','Selected')` : status === 'closed' ? `AND c.status NOT IN ('Active','Selected')` : ''} AND (? IS NULL OR c.code LIKE ? OR c.name LIKE ? OR c.mobile LIKE ?) ORDER BY c.id DESC LIMIT ${limit}`, p: [from, to, company, company, source, source, q, q, q, q], et: 'candidate' };
   } else {
     base = { sql: `SELECT o.id, o.code, c.name, c.source, r.company, r.designation, o.status, o.joining_date AS created_at FROM onboardings o JOIN candidates c ON c.id=o.candidate_id LEFT JOIN requirements r ON r.id=c.requirement_id
-      WHERE COALESCE(o.joining_date,o.created_at) BETWEEN ? AND ? AND (? IS NULL OR r.company=?) AND (? IS NULL OR c.source=?) ${status === 'open' ? `AND o.status IN ('Pre-Onboarding','Joined')` : ''} ORDER BY o.id DESC LIMIT ${limit}`, p: [from, to, company, company, source, source], et: 'onboarding' };
+      WHERE COALESCE(o.joining_date,o.created_at) BETWEEN ? AND ? AND (? IS NULL OR r.company=?) AND (? IS NULL OR c.source=?) ${status === 'open' ? `AND o.status IN ('Pre-Onboarding','Joined')` : status === 'closed' ? `AND o.status NOT IN ('Pre-Onboarding','Joined')` : ''} AND (? IS NULL OR o.code LIKE ? OR c.name LIKE ? OR c.mobile LIKE ?) ORDER BY o.id DESC LIMIT ${limit}`, p: [from, to, company, company, source, source, q, q, q, q], et: 'onboarding' };
   }
   const rows = await all(base.sql, ...base.p);
   const inst = await all(`SELECT id, entity_id, step_code, planned_at, actual_at, state, result, delay_hours FROM step_instances
     WHERE entity_type=? AND entity_id IN (SELECT id FROM (${base.sql}))`, base.et, ...base.p);
   const byEnt = {};
   for (const i of inst) (byEnt[i.entity_id] ||= {})[i.step_code] = i;
-  res.json({ steps: steps.map((s) => ({ code: s.code, no: s.no, name: s.short_name, options: s.options, fields: s.fields, full: s.name })), rows: rows.map((x) => ({ ...x, cells: byEnt[x.id] || {} })), entity_type: base.et });
+  const n = now();
+  res.json({ steps: steps.map((s) => ({ code: s.code, no: s.no, name: s.short_name, options: s.options, fields: s.fields, full: s.name })), rows: rows.map((x) => {
+    const cells = byEnt[x.id] || {};
+    const flow = Object.fromEntries(flowStatuses(steps, cells, n).map((f) => [f.code, f]));
+    return { ...x, cells, flow };
+  }), entity_type: base.et });
 });
 
 export default r;
