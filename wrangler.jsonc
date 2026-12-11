@@ -7,6 +7,10 @@
   "observability": { "enabled": true },
   "upload_source_maps": true,
   // hourly: interview reminders + morning task digest (server/src/automation.js runHourly)
+  // portal on our own domain (epil.biz zone in this Cloudflare account)
+  "workers_dev": true,
+  "preview_urls": true,
+  "routes": [{ "pattern": "epil-recruitment.epil.biz", "custom_domain": true }],
   "triggers": { "crons": ["15 * * * *"] },
   // free AI for the recruitment agents (Settings → AI → provider)
   "ai": { "binding": "AI" },
