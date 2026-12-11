@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, Download } from 'lucide-react';
 import { exportUrl, fmtDate } from '../api';
-import { useApi, Spinner, Empty, Button, PageHeader, Select, StatusBadge, Badge, Tabs } from '../components/ui';
+import { useApi, Spinner, Empty, Button, PageHeader, Select, StatusBadge, Tabs } from '../components/ui';
 import { RequirementForm, useMasters } from '../components/forms';
 import JDLibrary from './JDLibrary';
+import { StepStrip, StepLegend } from '../components/workflow';
 
 export default function Requirements() {
   const [params, setParams] = useSearchParams();
@@ -43,10 +44,11 @@ export default function Requirements() {
       </div>
       {loading && !data ? <Spinner /> : !data.length ? <Empty /> : (
         <div className="card overflow-x-auto">
+          <div className="border-b border-slate-100 px-3 py-2"><StepLegend /></div>
           <table className="w-full">
             <thead><tr>
               <th className="th">ID</th><th className="th">Position</th><th className="th">Requested by</th><th className="th">Salary</th>
-              <th className="th">Pending step</th><th className="th text-right">Candidates</th><th className="th text-right">Filled</th><th className="th text-right">Age</th><th className="th">Status</th>
+              <th className="th">Steps (1–3)</th><th className="th text-right">Candidates</th><th className="th text-right">Filled</th><th className="th text-right">Age</th><th className="th">Status</th>
             </tr></thead>
             <tbody>
               {data.map((r) => (
@@ -55,7 +57,7 @@ export default function Requirements() {
                   <td className="td"><div className="font-medium text-slate-800">{r.designation}</div><div className="text-xs text-slate-500">{r.company}</div></td>
                   <td className="td text-sm">{r.requirement_by}</td>
                   <td className="td whitespace-nowrap text-sm">{r.salary_range || '—'}</td>
-                  <td className="td">{r.pending_step ? <Badge color="amber">{r.pending_step}</Badge> : <span className="text-xs text-slate-400">sourcing</span>}</td>
+                  <td className="td"><StepStrip flow={r.flow} /><div className="mt-1 text-xs text-slate-400">{r.pending_step || 'sourcing'}</div></td>
                   <td className="td text-right tabular-nums">{r.total_candidates}<span className="text-xs text-slate-400"> ({r.active_candidates} active)</span></td>
                   <td className="td text-right tabular-nums">{r.filled}/{r.openings}</td>
                   <td className={`td text-right tabular-nums ${r.status === 'Open' && r.age_days > 30 ? 'font-semibold text-rose-600' : ''}`}>{r.age_days}d</td>

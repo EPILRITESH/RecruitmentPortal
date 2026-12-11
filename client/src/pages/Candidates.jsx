@@ -4,6 +4,7 @@ import { Plus, Search, Download, LayoutList, Columns3, FileSpreadsheet } from 'l
 import { exportUrl, fmtDate } from '../api';
 import { useApi, Spinner, Empty, Button, PageHeader, Select, StatusBadge, Tabs, Badge } from '../components/ui';
 import { CandidateForm, useMasters } from '../components/forms';
+import { StepStrip, StepLegend } from '../components/workflow';
 import { ImportModal, ResumeBulkModal, BulkBar } from '../components/BulkTools';
 
 function scoreColor(s) { return s == null ? 'slate' : s >= 70 ? 'green' : s >= 45 ? 'amber' : 'red'; }
@@ -77,8 +78,9 @@ export default function Candidates() {
       {view === 'list' && <BulkBar ids={picked} onClear={() => setPicked([])} onDone={() => { setPicked([]); reload(); }} />}
       {loading && !data ? <Spinner /> : !rows.length ? <Empty /> : view === 'board' ? <Pipeline rows={rows} steps={steps.data || []} /> : (
         <div className="card overflow-x-auto">
+          <div className="border-b border-slate-100 px-3 py-2"><StepLegend /></div>
           <table className="w-full">
-            <thead><tr><th className="th w-8"><input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={picked.length > 0 && picked.length === rows.length} onChange={(e) => setPicked(e.target.checked ? rows.map((c) => c.id) : [])} /></th><th className="th">ID</th><th className="th">Candidate</th><th className="th">Position</th><th className="th">Source</th><th className="th">Current step</th><th className="th">Next due</th><th className="th text-right">AI score</th><th className="th">Status</th></tr></thead>
+            <thead><tr><th className="th w-8"><input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={picked.length > 0 && picked.length === rows.length} onChange={(e) => setPicked(e.target.checked ? rows.map((c) => c.id) : [])} /></th><th className="th">ID</th><th className="th">Candidate</th><th className="th">Position</th><th className="th">Source</th><th className="th">Steps (4–14)</th><th className="th">Next due</th><th className="th text-right">AI score</th><th className="th">Status</th></tr></thead>
             <tbody>
               {rows.map((c) => {
                 const late = c.next_due && new Date(c.next_due.replace(' ', 'T')) < new Date();
@@ -89,7 +91,7 @@ export default function Candidates() {
                     <td className="td"><div className="font-medium text-slate-800">{c.name}</div><div className="text-xs text-slate-500">{c.mobile}</div></td>
                     <td className="td"><div className="text-sm">{c.designation || '—'}</div><div className="text-xs text-slate-500">{c.company} {c.req_code && `· ${c.req_code}`}</div></td>
                     <td className="td text-xs">{c.source}</td>
-                    <td className="td text-sm">{c.stage}</td>
+                    <td className="td"><StepStrip flow={c.flow} /><div className="mt-1 text-xs text-slate-400">{c.stage}</div></td>
                     <td className={`td whitespace-nowrap text-xs ${late ? 'font-semibold text-rose-600' : ''}`}>{c.next_due ? fmtDate(c.next_due) : '—'}</td>
                     <td className="td text-right">{c.ai_score != null ? <Badge color={scoreColor(c.ai_score)}>{c.ai_score}</Badge> : '—'}</td>
                     <td className="td"><StatusBadge value={c.status} /></td>

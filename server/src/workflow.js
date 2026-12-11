@@ -477,14 +477,70 @@ export async function listTasks({ user, scope = 'mine', when = 'due', stage, q, 
 }
 
 /** Full step tracker for one record (done + pending + not-reached) */
+/**
+ * Full workflow view: every step of the stage with its status.
+ *   done      – Completed            rejected – done with a stopping result (Rejected / Not Came / Left …)
+ *   progress  – In Progress (planned, waiting)   late – In Progress but past its planned date
+ *   pending   – Pending (still to come on the normal path)   na – Not Applicable (skipped branch / after a stop / cancelled)
+ */
+export function flowStatuses(stageSteps, instByCode, nowStr = now()) {
+  const byNo = [...stageSteps].sort((a, b) => a.no - b.no);
+  const find = (c) => byNo.find((x) => x.code === c);
+  const primaryNext = (st) => {
+    const o = st.options?.[0];
+    if (!o || o.end || TERMINAL.includes(o.outcome)) return [];
+    if (o.next) return [].concat(o.next);
+    const n = byNo.find((x) => x.no > st.no && !x.optional);
+    return n ? [n.code] : [];
+  };
+  const upcoming = new Set();
+  const queue = [];
+  const insts = Object.values(instByCode);
+  if (!insts.length && byNo[0]) queue.push(byNo[0].code);
+  for (const i of insts) if (i.state === 'pending') queue.push(...primaryNext(find(i.step_code) || {}));
+  while (queue.length) {
+    const c = queue.shift();
+    if (upcoming.has(c) || instByCode[c] || !find(c)) continue;
+    upcoming.add(c);
+    queue.push(...primaryNext(find(c)));
+  }
+  const today = nowStr.slice(0, 10);
+  return byNo.map((st) => {
+    const i = instByCode[st.code];
+    let status = 'na';
+    if (i?.state === 'done') {
+      const o = st.options?.find((x) => x.value === i.result);
+      status = o && TERMINAL.includes(o.outcome) && o.outcome !== 'replan' ? 'rejected' : 'done';
+    } else if (i?.state === 'pending') status = i.planned_at && i.planned_at.slice(0, 10) < today ? 'late' : 'progress';
+    else if (!i && upcoming.has(st.code)) status = 'pending';
+    return { code: st.code, no: st.no, name: st.short_name, status, result: i?.result || null, planned_at: i?.planned_at || null, actual_at: i?.actual_at || null };
+  });
+}
+
+/** Adds row.flow (all steps + status) to list rows of one entity type – one query for the whole list. */
+export async function attachFlow(entity_type, rows) {
+  if (!rows.length) return rows;
+  const stage = Object.keys(STAGE_ENTITY).find((k) => STAGE_ENTITY[k] === entity_type);
+  const steps = await getSteps(stage);
+  const inst = await all(`SELECT entity_id, step_code, state, result, planned_at, actual_at FROM step_instances
+    WHERE entity_type=? AND entity_id IN (SELECT value FROM json_each(?))`, entity_type, JSON.stringify(rows.map((r) => r.id)));
+  const by = {};
+  for (const i of inst) (by[i.entity_id] ||= {})[i.step_code] = i;
+  const n = now();
+  for (const r of rows) r.flow = flowStatuses(steps, by[r.id] || {}, n);
+  return rows;
+}
+
 export async function tracker(entity_type, entity_id) {
   const stage = Object.keys(STAGE_ENTITY).find((k) => STAGE_ENTITY[k] === entity_type);
   const steps = await getSteps(stage);
   const inst = await all(`SELECT si.*, u.name AS done_by_name FROM step_instances si LEFT JOIN users u ON u.id = si.done_by
                     WHERE entity_type=? AND entity_id=?`, entity_type, entity_id);
+  const by = Object.fromEntries(inst.map((i) => [i.step_code, i]));
+  const flow = Object.fromEntries(flowStatuses(steps, by).map((f) => [f.code, f.status]));
   return steps.map((s) => {
-    const i = inst.find((x) => x.step_code === s.code);
-    return { ...s, instance: i ? { ...i, data: i.data ? JSON.parse(i.data) : {} } : null };
+    const i = by[s.code];
+    return { ...s, status: flow[s.code], instance: i ? { ...i, data: i.data ? JSON.parse(i.data) : {} } : null };
   });
 }
 

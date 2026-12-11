@@ -3,7 +3,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { all, get, run, now, nextCode, logActivity, fmt, parse } from '../db.js';
 import { requireAuth, requireRole } from '../auth.js';
-import { startWorkflow, completeStep, listTasks, tracker, replanOnboarding, httpError, autoCompleteStep } from '../workflow.js';
+import { startWorkflow, completeStep, listTasks, tracker, attachFlow, replanOnboarding, httpError, autoCompleteStep } from '../workflow.js';
 import { runAutomations } from '../automation.js';
 import { createCandidate, normMobile } from '../candidates.js';
 import { generateJD, parseCV, draftMessage, askAssistant } from '../ai.js';
@@ -58,7 +58,7 @@ r.get('/requirements', async (req, res) => {
       (SELECT COUNT(*) FROM candidates c WHERE c.requirement_id=r.id AND c.status IN ('Selected','Joined')) AS selected,
       (SELECT s.short_name FROM step_instances si JOIN steps s ON s.code=si.step_code WHERE si.entity_type='requirement' AND si.entity_id=r.id AND si.state='pending' ORDER BY s.no LIMIT 1) AS pending_step,
       CAST(julianday('now') - julianday(r.request_date) AS INTEGER) AS age_days
-    FROM requirements r WHERE ${where.join(' AND ')} ORDER BY r.id DESC`, ...p));
+    FROM requirements r WHERE ${where.join(' AND ')} ORDER BY r.id DESC`, ...p).then((rows) => attachFlow('requirement', rows)));
 });
 
 r.post('/requirements', async (req, res) => {
@@ -133,7 +133,7 @@ r.get('/candidates', async (req, res) => {
       c.requirement_id, r.code AS req_code, r.designation, r.company,
       (SELECT si.planned_at FROM step_instances si WHERE si.entity_type='candidate' AND si.entity_id=c.id AND si.state='pending' LIMIT 1) AS next_due,
       (SELECT si.step_code FROM step_instances si WHERE si.entity_type='candidate' AND si.entity_id=c.id AND si.state='pending' LIMIT 1) AS current_step
-    FROM candidates c LEFT JOIN requirements r ON r.id=c.requirement_id WHERE ${where.join(' AND ')} ORDER BY c.id DESC LIMIT ?`, ...p, Number(limit)));
+    FROM candidates c LEFT JOIN requirements r ON r.id=c.requirement_id WHERE ${where.join(' AND ')} ORDER BY c.id DESC LIMIT ?`, ...p, Number(limit)).then((rows) => attachFlow('candidate', rows)));
 });
 
 r.get('/candidates/next-sr', async (req, res) => res.json({ sr_no: (await nextCode('candidates', 'OUT', 2891)).split('-')[1] }));
@@ -291,7 +291,7 @@ r.get('/onboardings', async (req, res) => {
       (SELECT s.short_name FROM step_instances si JOIN steps s ON s.code=si.step_code WHERE si.entity_type='onboarding' AND si.entity_id=o.id AND si.state='pending' ORDER BY si.planned_at LIMIT 1) AS next_step,
       (SELECT si.planned_at FROM step_instances si WHERE si.entity_type='onboarding' AND si.entity_id=o.id AND si.state='pending' ORDER BY si.planned_at LIMIT 1) AS next_due
     FROM onboardings o JOIN candidates c ON c.id=o.candidate_id LEFT JOIN requirements r ON r.id=c.requirement_id
-    WHERE ${where.join(' AND ')} ORDER BY o.id DESC`, ...p));
+    WHERE ${where.join(' AND ')} ORDER BY o.id DESC`, ...p).then((rows) => attachFlow('onboarding', rows)));
 });
 
 export const ONBOARDING_CHECKLIST = ['Dedicated desk / space ready', 'Intro to company (corporate video)', 'Intro to buddy + HOD', 'Doer worklist + buddy worklist shared',

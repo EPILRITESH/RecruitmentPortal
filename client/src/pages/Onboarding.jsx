@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, Download } from 'lucide-react';
 import { exportUrl, fmtDate, inr } from '../api';
+import { StepStrip, StepLegend } from '../components/workflow';
 import { useApi, Spinner, Empty, PageHeader, StatusBadge, Tabs, Button, Badge } from '../components/ui';
 
 export default function Onboarding() {
@@ -23,8 +24,9 @@ export default function Onboarding() {
       </div>
       {loading && !data ? <Spinner /> : !data.length ? <Empty /> : (
         <div className="card overflow-x-auto">
+          <div className="border-b border-slate-100 px-3 py-2"><StepLegend /></div>
           <table className="w-full">
-            <thead><tr><th className="th">ID</th><th className="th">Joinee</th><th className="th">Position</th><th className="th">Joining</th><th className="th">Progress</th><th className="th">Next step</th><th className="th text-right">Agency ₹</th><th className="th">Status</th></tr></thead>
+            <thead><tr><th className="th">ID</th><th className="th">Joinee</th><th className="th">Position</th><th className="th">Joining</th><th className="th">Steps (15–27)</th><th className="th">Next step</th><th className="th text-right">Agency ₹</th><th className="th">Status</th></tr></thead>
             <tbody>
               {data.map((o) => {
                 const pct = o.total_steps ? Math.round((o.done_steps / o.total_steps) * 100) : 0;
@@ -35,9 +37,9 @@ export default function Onboarding() {
                     <td className="td"><div className="font-medium">{o.name}</div><div className="text-xs text-slate-500">{o.source}</div></td>
                     <td className="td"><div className="text-sm">{o.designation}</div><div className="text-xs text-slate-500">{o.company}</div></td>
                     <td className="td whitespace-nowrap text-sm">{fmtDate(o.joining_date, false)}</td>
-                    <td className="td w-36">
-                      <div className="h-1.5 rounded-full bg-slate-100"><div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></div>
-                      <div className="mt-1 text-xs text-slate-500">{o.done_steps}/{o.total_steps} steps</div>
+                    <td className="td min-w-[220px]">
+                      <StepStrip flow={o.flow} />
+                      <div className="mt-1 text-xs text-slate-500">{o.done_steps}/{o.total_steps} done · {pct}%</div>
                     </td>
                     <td className="td text-xs">{o.next_step ? <><div>{o.next_step}</div><div className={late ? 'font-semibold text-rose-600' : 'text-slate-400'}>{fmtDate(o.next_due)}</div></> : '—'}</td>
                     <td className="td text-right tabular-nums">{o.agency_payment ? inr(o.agency_payment) : '—'}</td>

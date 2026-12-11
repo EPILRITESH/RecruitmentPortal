@@ -10,37 +10,77 @@ export function delayText(hours) {
 }
 
 /** Vertical step tracker for a requirement / candidate / onboarding */
+export const FLOW_STATUS = {
+  done: { label: 'Completed', color: 'green', box: 'bg-emerald-500 text-white border-emerald-500', icon: 'text-emerald-500' },
+  progress: { label: 'In Progress', color: 'amber', box: 'bg-amber-400 text-white border-amber-400', icon: 'text-amber-500' },
+  late: { label: 'In Progress (late)', color: 'red', box: 'bg-amber-400 text-white border-rose-600 ring-2 ring-rose-400', icon: 'text-rose-500' },
+  pending: { label: 'Pending', color: 'slate', box: 'bg-white text-slate-500 border-slate-300', icon: 'text-slate-400' },
+  rejected: { label: 'Rejected', color: 'red', box: 'bg-rose-500 text-white border-rose-500', icon: 'text-rose-500' },
+  na: { label: 'Not Applicable', color: 'slate', box: 'bg-slate-100 text-slate-300 border-slate-200', icon: 'text-slate-300' },
+};
+
+/** Compact strip of all steps of a stage, coloured by status (used in list tables) */
+export function StepStrip({ flow }) {
+  if (!flow?.length) return null;
+  return (
+    <div className="flex gap-0.5">
+      {flow.map((f) => {
+        const st = FLOW_STATUS[f.status] || FLOW_STATUS.na;
+        const tip = `Step ${f.no} · ${f.name} — ${st.label}${f.result ? ` (${f.result})` : ''}${f.planned_at ? `\nPlanned: ${fmtDate(f.planned_at)}` : ''}${f.actual_at ? `\nActual: ${fmtDate(f.actual_at)}` : ''}`;
+        return (
+          <span key={f.code} title={tip}
+            className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded border px-0.5 text-[10px] font-semibold ${st.box}`}>
+            {f.no}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+export function StepLegend() {
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+      {['done', 'progress', 'late', 'pending', 'rejected', 'na'].map((k) => (
+        <span key={k} className="inline-flex items-center gap-1">
+          <span className={`inline-block h-3 w-3 rounded border ${FLOW_STATUS[k].box}`} />{FLOW_STATUS[k].label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function StepTracker({ steps, onAction }) {
-  const now = new Date();
   return (
     <ol className="relative">
       {steps.map((s, idx) => {
         const i = s.instance;
-        const state = i?.state || 'notreached';
-        const overdue = state === 'pending' && new Date(i.planned_at.replace(' ', 'T')) < now;
-        const Icon = state === 'done' ? CheckCircle2 : state === 'pending' ? (overdue ? AlertTriangle : Clock) : state === 'cancelled' ? XCircle : state === 'skipped' ? MinusCircle : Circle;
-        const color = state === 'done' ? 'text-emerald-500' : state === 'pending' ? (overdue ? 'text-rose-500' : 'text-amber-500') : 'text-slate-300';
+        const status = s.status || (i?.state === 'done' ? 'done' : i?.state === 'pending' ? 'progress' : 'na');
+        const st = FLOW_STATUS[status] || FLOW_STATUS.na;
+        const overdue = status === 'late';
+        const Icon = status === 'done' ? CheckCircle2 : status === 'rejected' ? XCircle : status === 'late' ? AlertTriangle
+          : status === 'progress' ? Clock : status === 'na' ? MinusCircle : Circle;
+        const dim = status === 'na' || status === 'pending';
         return (
           <li key={s.code} className="relative flex gap-3 pb-4 last:pb-0">
             {idx < steps.length - 1 && <span className="absolute left-[11px] top-6 h-full w-px bg-slate-200" />}
-            <Icon className={`relative z-10 mt-0.5 h-6 w-6 shrink-0 bg-white ${color}`} />
+            <Icon className={`relative z-10 mt-0.5 h-6 w-6 shrink-0 bg-white ${st.icon}`} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-slate-400">Step {s.no}</span>
-                <span className={`text-sm font-medium ${state === 'notreached' || state === 'cancelled' ? 'text-slate-400' : 'text-slate-800'}`}>{s.name}</span>
-                {s.optional ? <Badge color="slate">only if hold</Badge> : null}
-                {i?.result && <Badge color={state === 'done' ? (/(reject|not|left|drop)/i.test(i.result) ? 'red' : 'green') : 'slate'}>{i.result}</Badge>}
-                {state === 'cancelled' && <Badge>cancelled</Badge>}
+                <span className={`text-sm font-medium ${dim ? 'text-slate-400' : 'text-slate-800'}`}>{s.name}</span>
+                <Badge color={st.color}>{st.label}</Badge>
+                {i?.result && <Badge color={status === 'rejected' ? 'red' : status === 'done' ? 'green' : 'slate'}>{i.result}</Badge>}
               </div>
               <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-slate-500">
                 <span>Doer: {s.doer_name || s.doer_role}</span>
                 {i?.planned_at && <span>Planned: {fmtDate(i.planned_at)}</span>}
                 {i?.actual_at && <span>Actual: {fmtDate(i.actual_at)}</span>}
-                {state === 'done' && i.delay_hours != null && <span className={i.delay_hours > 0 ? 'text-rose-600' : 'text-emerald-600'}>{delayText(i.delay_hours)}</span>}
+                {i?.state === 'done' && i.delay_hours != null && <span className={i.delay_hours > 0 ? 'text-rose-600' : 'text-emerald-600'}>{delayText(i.delay_hours)}</span>}
                 {i?.done_by_name && <span>by {i.done_by_name}</span>}
               </div>
               {i?.remark && <div className="mt-1 rounded bg-slate-50 px-2 py-1 text-xs text-slate-600">{i.remark}</div>}
-              {state === 'pending' && onAction && (
+              {i?.state === 'pending' && onAction && (
                 <div className="mt-2">
                   <Button size="sm" variant={overdue ? 'danger' : 'primary'} onClick={() => onAction({ ...i, step_name: s.name, short_name: s.short_name, options: s.options, fields: s.fields, step_code: s.code })}>
                     {overdue ? 'Overdue – update now' : 'Update this step'}
