@@ -143,6 +143,34 @@ r.post('/requirements/:id/posts/manual', async (req, res) => {
   await markPosted(post, req.user, req.body?.post_url);
   res.json({ ok: true });
 });
+// Mark platforms where the job was already posted by hand (no posting from the portal – tracking only)
+r.post('/requirements/:id/posts/mark', async (req, res) => {
+  const reqm = await get('SELECT * FROM requirements WHERE id=?', req.params.id);
+  if (!reqm) throw httpError(404, 'Requirement not found');
+  const names = [...new Set((req.body?.platforms || []).map((n) => String(n).trim().toUpperCase()).filter(Boolean))];
+  if (!names.length) throw httpError(400, 'Tick at least one platform');
+  const remark = String(req.body?.remark || '').trim() || null;
+  const saved = [];
+  for (const platform of names) {
+    const old = await get('SELECT * FROM job_posts WHERE requirement_id=? AND platform=?', reqm.id, platform);
+    if (old?.status === 'Posted') continue;
+    await run(`INSERT INTO job_posts(requirement_id, platform, mode, status, apply_link, created_at) VALUES(?,?, 'manual', 'Pending', NULL, ?)
+               ON CONFLICT(requirement_id, platform) DO UPDATE SET mode='manual'`, reqm.id, platform, now());
+    const post = await get('SELECT * FROM job_posts WHERE requirement_id=? AND platform=?', reqm.id, platform);
+    await markPosted(post, req.user, null);
+    saved.push(platform);
+  }
+  if (saved.length && remark) await logActivity('requirement', reqm.id, `Job posting remark (${saved.join(', ')})`, remark, req.user?.id);
+  res.json({ ok: true, saved });
+});
+// Undo a wrong tick (kept in the activity history)
+r.post('/job-posts/:id/unmark', async (req, res) => {
+  const post = await get('SELECT * FROM job_posts WHERE id=?', req.params.id);
+  if (!post) throw httpError(404, 'Post not found');
+  await run('DELETE FROM job_posts WHERE id=?', post.id);
+  await logActivity('requirement', post.requirement_id, `Job posting removed: ${post.platform}`, null, req.user?.id);
+  res.json({ ok: true });
+});
 r.post('/job-posts/:id/close', async (req, res) => {
   await run(`UPDATE job_posts SET status='Closed', closed_at=? WHERE id=?`, now(), req.params.id);
   res.json({ ok: true });

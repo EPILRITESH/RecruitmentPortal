@@ -1,116 +1,78 @@
 import { useState } from 'react';
-import { Send, Copy, ExternalLink, CheckCircle2, Globe, Mail, MessageCircle, Plug, MousePointerClick, Plus } from 'lucide-react';
+import { Save, X } from 'lucide-react';
 import { api, fmtDate } from '../api';
-import { useApi, Card, Button, Badge, Modal, Field, ErrorBox, toast, Select } from './ui';
+import { useApi, Card, Button, Badge, ErrorBox, toast } from './ui';
 
-const METHOD = {
-  careers: { label: 'Auto – careers page', icon: Globe, color: 'green' },
-  email: { label: 'Auto – email to consultancy', icon: Mail, color: 'green' },
-  api: { label: 'Auto – API', icon: Plug, color: 'green' },
-  whatsapp: { label: 'WhatsApp share', icon: MessageCircle, color: 'blue' },
-  assisted: { label: 'Assisted (copy + open)', icon: MousePointerClick, color: 'amber' },
-};
-
+// Job posting = tracking only. The recruiter posts the job on the platform themselves,
+// then ticks the platform here and saves. Nothing is posted from the portal.
 export default function JobPosting({ requirement, onChange }) {
-  const { data, reload } = useApi(`/requirements/${requirement.id}/posts`, [requirement.id, requirement.jd_status]);
+  const { data, reload } = useApi(`/requirements/${requirement.id}/posts`, [requirement.id]);
   const [sel, setSel] = useState([]);
+  const [other, setOther] = useState('');
+  const [remark, setRemark] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
-  const [actions, setActions] = useState(null); // pending assisted actions
-  const [manual, setManual] = useState(null);
   if (!data) return null;
-  const approved = requirement.jd_status === 'Approved';
-  const postOf = (name) => data.posts.find((p) => p.platform === name);
-  const countOf = (name) => data.counts.find((c) => c.source === name)?.n || 0;
-  const toggle = (n) => setSel((s) => (s.includes(n) ? s.filter((x) => x !== n) : [...s, n]));
-  const copy = (t) => { navigator.clipboard.writeText(t); toast('Copied'); };
 
-  const post = async () => {
+  const posted = data.posts.filter((p) => p.status === 'Posted');
+  const postOf = (name) => posted.find((p) => p.platform === name);
+  const extra = posted.filter((p) => !data.platforms.some((x) => x.name === p.platform)); // "other" platforms saved earlier
+  const toggle = (n) => setSel((s) => (s.includes(n) ? s.filter((x) => x !== n) : [...s, n]));
+  const picks = [...sel, ...(other.trim() ? [other.trim()] : [])];
+
+  const save = async () => {
     setBusy(true); setErr(null);
     try {
-      const r = await api(`/requirements/${requirement.id}/post`, { method: 'POST', body: { platforms: sel } });
-      const pending = r.results.filter((x) => x.status === 'Pending');
-      const posted = r.results.filter((x) => x.status === 'Posted').length;
-      const failed = r.results.filter((x) => x.status === 'Failed');
-      if (posted) toast(`Posted on ${posted} platform(s)`);
-      if (failed.length) setErr(failed.map((f) => `${f.platform}: ${f.error}`).join(' · '));
-      if (pending.length) setActions(pending.map((p) => ({ ...p, url: '' })));
-      setSel([]); reload(); onChange?.();
+      const r = await api(`/requirements/${requirement.id}/posts/mark`, { method: 'POST', body: { platforms: picks, remark } });
+      toast(r.saved.length ? `Saved: posted on ${r.saved.join(', ')}` : 'Already marked');
+      setSel([]); setOther(''); setRemark(''); reload(); onChange?.();
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
-  const confirm = async (a, i) => {
-    await api(`/job-posts/${a.post_id}/confirm`, { method: 'POST', body: { post_url: a.url || null } });
-    toast(`${a.platform} marked as posted`);
-    setActions((x) => { const n = x.filter((_, j) => j !== i); return n.length ? n : null; });
-    reload(); onChange?.();
+  const unmark = async (p) => {
+    if (!window.confirm(`Remove "${p.platform}" from posted platforms?`)) return;
+    await api(`/job-posts/${p.id}/unmark`, { method: 'POST' });
+    toast(`${p.platform} removed`); reload(); onChange?.();
   };
-  const saveManual = async () => {
-    await api(`/requirements/${requirement.id}/posts/manual`, { method: 'POST', body: manual });
-    toast('Manual post recorded'); setManual(null); reload(); onChange?.();
+
+  const row = (name) => {
+    const done = postOf(name);
+    return (
+      <label key={name} className={`flex items-start gap-2.5 rounded-lg border p-2.5 text-sm ${done ? 'border-emerald-200 bg-emerald-50/50' : sel.includes(name) ? 'cursor-pointer border-indigo-400 bg-indigo-50/50' : 'cursor-pointer border-slate-200 hover:border-slate-300'}`}>
+        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-indigo-600" disabled={!!done} checked={!!done || sel.includes(name)} onChange={() => toggle(name)} />
+        <div className="min-w-0 flex-1">
+          <div className="font-medium text-slate-800">{name}</div>
+          {done && <div className="text-xs text-emerald-700">Posted {fmtDate(done.posted_at)}{done.posted_by_name ? ` · by ${done.posted_by_name}` : ''}</div>}
+        </div>
+        {done && <button type="button" title="Remove (ticked by mistake)" onClick={(e) => { e.preventDefault(); unmark(done); }} className="rounded p-1 text-slate-400 hover:bg-white hover:text-rose-600"><X className="h-3.5 w-3.5" /></button>}
+      </label>
+    );
   };
 
   return (
-    <Card title="Job posting" actions={<Button size="sm" variant="ghost" icon={Plus} onClick={() => setManual({ platform: '', post_url: '' })}>Record manual post</Button>}>
-      {!approved && <div className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Approve the JD above first – then select platforms and post from here.</div>}
+    <Card title="Job posting" actions={<Badge color={posted.length ? 'green' : 'slate'}>{posted.length} platform{posted.length === 1 ? '' : 's'} posted</Badge>}>
+      <p className="mb-3 text-xs text-slate-500">Post the job on the platform yourself, then tick it here and click Save. The portal only records where the job is posted (date + who) – nothing is posted from here. Saving also completes Step 2 (Job posted).</p>
       <div className="grid gap-2 sm:grid-cols-2">
-        {data.platforms.map((p) => {
-          const m = METHOD[p.method] || METHOD.assisted;
-          const existing = postOf(p.name);
-          const done = existing?.status === 'Posted';
-          return (
-            <label key={p.name} className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-sm transition ${sel.includes(p.name) ? 'border-indigo-400 bg-indigo-50/50' : 'border-slate-200 hover:border-slate-300'} ${!approved ? 'opacity-60' : ''}`}>
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-indigo-600" disabled={!approved || done} checked={sel.includes(p.name) || done} onChange={() => toggle(p.name)} />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-medium text-slate-800">{p.name}</span>
-                  {done ? <Badge color="green">posted {fmtDate(existing.posted_at, false)}</Badge> : existing?.status === 'Pending' ? <Badge color="amber">waiting</Badge> : existing?.status === 'Failed' ? <Badge color="red">failed</Badge> : null}
-                  {countOf(p.name) > 0 && <Badge color="indigo">{countOf(p.name)} applied</Badge>}
-                </div>
-                <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><m.icon className="h-3 w-3" />{m.label}{p.email ? ` · ${p.email}` : ''}</div>
-              </div>
-              <button type="button" title="Copy apply link for this platform" onClick={(e) => { e.preventDefault(); copy(p.apply_link); }} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><Copy className="h-3.5 w-3.5" /></button>
-            </label>
-          );
-        })}
+        {data.platforms.map((p) => row(p.name))}
+        {extra.map((p) => row(p.platform))}
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <input className="input" placeholder="Other platform (optional)" value={other} onChange={(e) => setOther(e.target.value)} />
+        <input className="input" placeholder="Remark (optional)" value={remark} onChange={(e) => setRemark(e.target.value)} />
       </div>
       <ErrorBox error={err} />
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button icon={Send} onClick={post} loading={busy} disabled={!approved || !sel.length}>Post to {sel.length || ''} selected</Button>
-        <Button variant="secondary" icon={Copy} onClick={() => copy(data.text)}>Copy job post text</Button>
-        <span className="text-xs text-slate-400">Every platform gets its own apply link, so applicants arrive in the portal tagged with the right source.</span>
+      <div className="mt-3">
+        <Button icon={Save} onClick={save} loading={busy} disabled={!picks.length}>Save{picks.length ? ` (${picks.length})` : ''}</Button>
       </div>
-
-      {actions && (
-        <Modal open wide onClose={() => setActions(null)} title="Finish posting on these platforms">
-          <p className="mb-3 text-sm text-slate-600">These platforms do not allow automatic posting. For each one: copy the post, open the site, paste and publish, then confirm here (paste the job link if you have it).</p>
-          <div className="space-y-3">
-            {actions.map((a, i) => (
-              <div key={a.platform} className="rounded-lg border border-slate-200 p-3">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold">{a.platform}</span>
-                  <div className="flex gap-1.5">
-                    {a.text && <Button size="sm" variant="secondary" icon={Copy} onClick={() => copy(a.text)}>Copy post</Button>}
-                    {a.link && <a href={a.link} target="_blank" rel="noreferrer"><Button size="sm" variant={a.action === 'whatsapp' ? 'whatsapp' : 'secondary'} icon={ExternalLink}>{a.action === 'email' ? 'Open email' : a.action === 'whatsapp' ? 'Share on WhatsApp' : 'Open site'}</Button></a>}
-                  </div>
-                </div>
-                {a.note && <p className="mb-2 text-xs text-slate-500">{a.note}</p>}
-                <div className="flex gap-2">
-                  <input className="input" placeholder="Job link on the platform (optional)" value={a.url} onChange={(e) => setActions((x) => x.map((y, j) => (j === i ? { ...y, url: e.target.value } : y)))} />
-                  <Button variant="success" icon={CheckCircle2} onClick={() => confirm(a, i)}>Posted</Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Modal>
-      )}
-      {manual && (
-        <Modal open onClose={() => setManual(null)} title="Record a job posted outside the portal"
-          footer={<><Button variant="secondary" onClick={() => setManual(null)}>Cancel</Button><Button onClick={saveManual} disabled={!manual.platform}>Save</Button></>}>
-          <div className="space-y-3">
-            <Field label="Platform"><Select value={manual.platform} onChange={(e) => setManual({ ...manual, platform: e.target.value })} placeholder="Select" options={data.platforms.map((p) => p.name)} /></Field>
-            <Field label="Job link (optional)"><input className="input" value={manual.post_url} onChange={(e) => setManual({ ...manual, post_url: e.target.value })} /></Field>
-          </div>
-        </Modal>
+      {posted.length > 0 && (
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          <div className="mb-1.5 text-xs font-semibold uppercase text-slate-500">Posting history</div>
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs text-slate-400"><th className="py-1 font-medium">Platform</th><th className="py-1 font-medium">Posted on</th><th className="py-1 font-medium">By</th></tr></thead>
+            <tbody>{[...posted].sort((a, b) => (b.posted_at || '').localeCompare(a.posted_at || '')).map((p) => (
+              <tr key={p.id} className="border-t border-slate-100"><td className="py-1.5 font-medium">{p.platform}</td><td className="py-1.5">{fmtDate(p.posted_at)}</td><td className="py-1.5 text-slate-500">{p.posted_by_name || '—'}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
     </Card>
   );

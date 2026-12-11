@@ -56,6 +56,7 @@ export default function RequirementDetail() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
+          <Card title="Inward steps"><StepTracker steps={data.steps} onAction={setTask} /></Card>
           <Card title="Job Description (from JD Library)"
             actions={jd ? <div className="flex gap-1">
               <Button size="sm" variant="ghost" icon={Copy} onClick={() => copy(jd.jd_text)}>Copy</Button>
@@ -100,7 +101,6 @@ export default function RequirementDetail() {
         </div>
 
         <div className="space-y-5">
-          <Card title="Inward steps"><StepTracker steps={data.steps} onAction={setTask} /></Card>
           <Card title={<span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-indigo-600" /> PC check (Step 3)</span>}>
             <ul className="space-y-2 text-sm">
               {[['S01', 'Step 1 – Checklist updated'], ['S02', 'Step 2 – Job posted']].map(([code, label]) => {
