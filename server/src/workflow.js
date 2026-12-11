@@ -16,7 +16,7 @@ export const STEP_DEFS = [
   // ---------------- INWARD (per requirement) – Step 1 to 3 ----------------
   { code: 'S01', no: 1, stage: 'inward', name: 'Checklist Updated', short_name: 'Checklist Updated', doer_role: 'recruiter', how: 'Portal – Inward', tat_days: 1,
     options: [OK('Done')] },
-  { code: 'S02', no: 2, stage: 'inward', name: 'Enquiry Posted (Job Posting)', short_name: 'Job Posted', doer_role: 'recruiter', how: 'Work India / Apna / LinkedIn / Consultancy', tat_days: 6,
+  { code: 'S02', no: 2, stage: 'inward', name: 'Enquiry Posted (Job Posting)', short_name: 'Job Posted', doer_role: 'recruiter', how: 'Post on the platform, then tick it in Job posting', tat_days: 6,
     options: [OK('Posted')], fields: [{ key: 'portals', label: 'Posted on (portals)', type: 'text' }] },
   { code: 'S03', no: 3, stage: 'inward', name: 'PC Verification (Inward)', short_name: 'PC Verify – Inward', doer_role: 'pc', how: 'Portal checklist', tat_days: 1,
     options: [OK('Verified'), { value: 'Issue Found', label: 'Issue Found', color: 'amber' }] },

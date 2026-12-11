@@ -1,5 +1,5 @@
 // One entry point for every way a candidate can arrive:
-// manual form, careers page / platform apply link, webhook (Zapier / partner API), Excel import, bulk resumes.
+// manual form, webhook (Zapier / partner API), Excel import, bulk resumes.
 import crypto from 'node:crypto';
 import { get, run, now, nextCode, logActivity, setting } from './db.js';
 import { startWorkflow, autoCompleteStep } from './workflow.js';
@@ -24,7 +24,7 @@ export async function createCandidate(b, opts = {}) {
   const dup = await get(`SELECT id, code, status FROM candidates WHERE substr(replace(replace(mobile,' ',''),'-',''), -10)=? AND requirement_id IS ?`, mobile, reqId);
   if (dup && !opts.force) return { duplicate: true, existing: dup };
 
-  const source = String(b.source || 'CAREERS PAGE / WALK-IN').trim().toUpperCase();
+  const source = String(b.source || 'DIRECT').trim().toUpperCase();
   const plat = await get('SELECT method, email FROM platforms WHERE name=?', source);
   const src = await get(`SELECT email FROM masters WHERE type='source' AND name=?`, source);
   // SR NO from the outward form = the number in OUT-xxxx (auto when empty or already used)

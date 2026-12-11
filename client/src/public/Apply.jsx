@@ -18,13 +18,6 @@ export function PublicShell({ children, title, subtitle }) {
   );
 }
 
-// Short field list used by the public careers page
-export const CANDIDATE_FIELDS = [
-  ['email', 'Email', 'email'], ['qualification', 'Highest qualification'], ['experience_years', 'Total experience (years)', 'number'],
-  ['current_company', 'Current / last company'], ['current_ctc', 'Current monthly salary (₹)'], ['expected_ctc', 'Expected monthly salary (₹)'],
-  ['notice_period', 'Notice period / when can you join?'], ['location', 'Where do you stay? (area, city)'], ['skills', 'Key skills'],
-];
-
 // Interview form (replaces the Google Form). [key, label, type, required, options]
 const YES_NO = ['Yes', 'No'];
 export const INTERVIEW_FORM = [

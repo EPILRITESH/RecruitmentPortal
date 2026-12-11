@@ -17,7 +17,7 @@ import rescueRoutes from './routes/rescue.js';
 import misRoutes from './routes/mis.js';
 import publicRoutes from './routes/public.js';
 
-const SEED_VERSION = '6';
+const SEED_VERSION = '7';
 let ready = null;
 /** Seeding / upgrades (steps, templates, platforms, automations, default users). Runs once per process/isolate. */
 export function ensureReady() {
@@ -32,6 +32,7 @@ export function ensureReady() {
     for (const s of STEP_DEFS) await run('UPDATE steps SET options=?, fields=? WHERE code=?', JSON.stringify(s.options), JSON.stringify(s.fields || []), s.code);
     await seedTemplates();
     await seedPlatforms();
+    await run(`UPDATE steps SET how='Post on the platform, then tick it in Job posting' WHERE code='S02'`);
     await seedAutomations();
     await removeHRLeftovers();
     if (!(await setting('inbound_token'))) await setSetting('inbound_token', crypto.randomBytes(12).toString('hex'));

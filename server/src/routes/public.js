@@ -1,7 +1,7 @@
-// Public (no login) pages: candidate application form, careers page, joinee feedback.
+// Public (no login) pages: candidate interview form (personal link), joinee feedback, inbound webhook.
 // These replace the Google Forms that candidates used to fill.
 import { Router } from 'express';
-import { all, get, run, now, logActivity, setting } from '../db.js';
+import { get, run, now, logActivity, setting } from '../db.js';
 import { completeStep, httpError } from '../workflow.js';
 import { createCandidate } from '../candidates.js';
 import { upload } from './recruit.js';
@@ -46,30 +46,11 @@ r.post('/apply/:token', formUpload, async (req, res) => {
   res.json({ ok: true });
 });
 
-// ---- careers page / platform apply links (?job=IN-170&src=WORK INDIA) ----
-r.get('/jobs', async (req, res) => res.json(await all(`SELECT id, code, designation, company, salary_range, location, experience, qualification, openings - filled AS openings,
-                                           jd_status, request_date FROM requirements WHERE status='Open' ORDER BY id DESC`)));
-r.get('/jobs/:code', async (req, res) => {
-  const j = await get(`SELECT id, code, designation, company, salary_range, location, experience, qualification, skills, openings - filled AS openings, jd_text, status, request_date
-                       FROM requirements WHERE code=? OR id=?`, req.params.code, Number(req.params.code) || -1);
-  if (!j || j.status !== 'Open') throw httpError(404, 'This job is closed');
-  res.json(j);
-});
-
 async function sourceFrom(src) {
   const name = String(src || '').trim().toUpperCase();
-  if (name && (await get('SELECT name FROM platforms WHERE name=?', name))) return name;
-  return 'CAREERS PAGE / WALK-IN';
+  if (name && (await get('SELECT name FROM masters WHERE type=\'source\' AND name=?', name))) return name;
+  return name || 'DIRECT';
 }
-
-r.post('/jobs/:id/apply', upload.single('resume'), async (req, res) => {
-  const job = await get(`SELECT id FROM requirements WHERE (id=? OR code=?) AND status='Open'`, Number(req.params.id) || -1, req.params.id);
-  if (!job) throw httpError(404, 'This job is closed');
-  const b = req.body || {};
-  const resume_path = await saveUpload(req.file);
-  const out = await createCandidate({ ...b, requirement_id: job.id, source: await sourceFrom(b.source) }, { channel: 'careers', resume_path });
-  res.json({ ok: true, duplicate: !!out.duplicate });
-});
 
 // ---- webhook for job platforms / Zapier / Make / partner APIs ----
 // POST /api/public/inbound/<token>   JSON or multipart:

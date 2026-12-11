@@ -60,9 +60,6 @@ export default function Layout() {
             )}
           </NavLink>
         ))}
-        <a href="/careers" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-side-hover hover:text-white">
-          <Globe className="h-4 w-4" /> Careers page (public)
-        </a>
       </nav>
       <div className="border-t border-side-line p-3">
         <div className="flex items-center gap-3 rounded-lg px-2 py-2">

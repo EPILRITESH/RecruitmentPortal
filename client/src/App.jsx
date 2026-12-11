@@ -16,7 +16,6 @@ import AIAgents from './pages/AIAgents';
 import Settings from './pages/Settings';
 import ProcessGuide from './pages/ProcessGuide';
 import Apply from './public/Apply';
-import Careers from './public/Careers';
 import Feedback from './public/Feedback';
 
 function Private({ children }) {
@@ -30,7 +29,6 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/apply/:token" element={<Apply />} />
-        <Route path="/careers" element={<Careers />} />
         <Route path="/feedback/:token" element={<Feedback />} />
         <Route element={<Private><Layout /></Private>}>
           <Route path="/" element={<Dashboard />} />

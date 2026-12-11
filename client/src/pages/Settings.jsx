@@ -252,7 +252,7 @@ function Platforms() {
   const [edit, setEdit] = useState(null);
   if (!data) return <Spinner />;
   const save = async () => { await api(`/platforms/${encodeURIComponent(edit.name)}`, { method: 'PUT', body: edit }); toast('Platform saved'); setEdit(null); reload(); };
-  const M = { careers: 'Careers page (auto)', email: 'Email to consultancy (auto)', api: 'API / webhook (auto)', assisted: 'Assisted – copy & open site', whatsapp: 'WhatsApp share' };
+  const M = { email: 'Email to consultancy (auto)', api: 'API / webhook (auto)', assisted: 'Assisted – copy & open site', whatsapp: 'WhatsApp share' };
   return (
     <Card title="Job platforms" bodyClass="p-0" actions={<Button size="sm" icon={Plus} onClick={() => setEdit({ name: '', method: 'assisted', active: 1, sort: 50 })}>Add platform</Button>}>
       <p className="px-4 pt-3 text-xs text-slate-500">Work India, Apna, LinkedIn, Naukri and Indeed do not give small employers an open posting API, so they are “assisted”: the portal copies the post and opens the site. If a platform gives you API / partner access (or you use Zapier / Make), switch it to “API” and paste the endpoint – posting then happens automatically.</p>
