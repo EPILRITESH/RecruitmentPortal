@@ -107,8 +107,9 @@ async function main() {
   await exec('BEGIN');
   await tx(async () => {
     if (reset) {
-      for (const t of ['step_instances', 'activity', 'messages', 'onboardings', 'candidates', 'job_posts', 'requirements', 'jds', 'portal_payments', 'ai_runs']) await run(`DELETE FROM ${t}`);
-      await run(`DELETE FROM sqlite_sequence WHERE name IN ('step_instances','activity','messages','onboardings','candidates','job_posts','requirements','jds','portal_payments','ai_runs')`);
+      // JDs are portal master data (not in the sheet) – kept
+      for (const t of ['step_instances', 'activity', 'messages', 'onboardings', 'candidates', 'job_posts', 'requirements', 'portal_payments', 'ai_runs']) await run(`DELETE FROM ${t}`);
+      await run(`DELETE FROM sqlite_sequence WHERE name IN ('step_instances','activity','messages','onboardings','candidates','job_posts','requirements','portal_payments','ai_runs')`);
     }
 
     const steps = Object.fromEntries((await getSteps()).map((x) => [x.code, x]));
@@ -295,6 +296,45 @@ async function main() {
       nOnb++;
     }
     console.log(`Onboarding: ${nOnb} joinees`);
+
+    // ================= FORM LOG (Data tab) =================
+    // The FMS tabs sometimes miss a later step (e.g. "Not Interested" at Step 5 but the candidate came, got selected and joined).
+    // Every Google-Form submission is logged in the "Data" tab (source of Studio-2.0 / Looker) – fill the missing done steps from it.
+    // Data columns: B UID, C Step Code, D Timestamp, M come / not come, N interview result, AC 90-day (Yes / No).
+    const log = sheet('Data');
+    let nLog = 0;
+    if (log) {
+      const MAP = { 'STEP 7': 'S07', 'STEP 8': 'S08', 'STEP 16': 'S16', 'STEP 17': 'S17', 'STEP 18': 'S18', 'STEP 19': 'S18', 'STEP 21': 'S21', 'STEP 22': 'S22', 'STEP 23': 'S23' };
+      const RES = { COME: 'Came', 'NOT COME': 'Not Came', 'POSITION CLOSE': 'Position Close', SELECTED: 'Selected', REJECTED: 'Rejected', 'FUTURE HOLD': 'Future Hold', HOLD: 'Hold', YES: 'Working', NO: 'Left' };
+      const cands = new Map((await all('SELECT id, code FROM candidates')).map((x) => [x.code, x.id]));
+      const onbs = new Map((await all('SELECT id, code, joining_date FROM onboardings')).map((x) => [x.code, x]));
+      const best = new Map();
+      for (const c of rowsOf(log, 2)) {
+        const code = MAP[up(c(2))];
+        if (!code) continue;
+        const uid = s(c(1));
+        const cid = cands.get(uid); const o = onbs.get(uid);
+        if (!cid && !o) continue;
+        const raw = up(c({ S07: 12, S08: 13, S23: 28 }[code] ?? 12));
+        const result = ['S07', 'S08', 'S23'].includes(code) ? RES[raw] : code === 'S16' ? 'Joined' : code === 'S22' ? 'Paid' : 'Done';
+        if (!result) continue;
+        const ts = d(c(3)) || (o?.joining_date ? `${o.joining_date.slice(0, 10)} 10:00:00` : null);
+        if (!ts) continue;
+        const key = `${cid ? 'candidate' : 'onboarding'}|${cid || o.id}|${code}`;
+        if (!best.has(key) || ts < best.get(key).ts) best.set(key, { result, ts }); // first submission (later ones are duplicates)
+      }
+      for (const [key, { result, ts }] of best) {
+        const [type, id, code] = key.split('|');
+        const x = await run(`INSERT INTO step_instances(entity_type, entity_id, step_code, actual_at, state, result, remark, created_at) VALUES(?,?,?,?, 'done', ?, 'From FMS form log', ?)
+          ON CONFLICT(entity_type, entity_id, step_code) DO UPDATE SET state='done', result=excluded.result, actual_at=excluded.actual_at, remark=excluded.remark WHERE step_instances.state<>'done'`,
+        type, Number(id), code, ts, result, ts);
+        if (!x.changes) continue;
+        nLog++;
+        if (type === 'onboarding' && code === 'S16') await run(`UPDATE onboardings SET status='Joined' WHERE id=? AND status='Pre-Onboarding'`, Number(id));
+        if (type === 'onboarding' && code === 'S23') await run(`UPDATE onboardings SET status=? WHERE id=? AND status NOT IN ('Left','Not Joined')`, result === 'Working' ? 'Retained 90' : 'Left', Number(id));
+      }
+    }
+    console.log(`Form log: ${nLog} missing steps filled`);
 
     // requirement filled = joinees from it
     await run(`UPDATE requirements SET filled = (SELECT COUNT(*) FROM candidates c JOIN onboardings o ON o.candidate_id=c.id WHERE c.requirement_id=requirements.id AND o.status IN ('Joined','Retained 90','Left'))`);
