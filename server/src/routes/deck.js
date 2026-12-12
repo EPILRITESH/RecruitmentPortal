@@ -1,0 +1,65 @@
+// Recruitment Deck – the Looker Studio "RECRUITMENT DECK – 2026" inside the portal.
+// One endpoint returns light event rows; the page filters / groups them (week, month, designation, source).
+import { Router } from 'express';
+import { all, setting, setSetting } from '../db.js';
+import { requireAuth, requireRole } from '../auth.js';
+
+const r = Router();
+r.use(requireAuth);
+
+export const DEFAULT_TARGETS = {
+  week: { outward: 45, interview: 5, selection: 1, retained: 1 },
+  month: { outward: 192, interview: 21, selection: 4, retained: 1 },
+  onboard_week: { selection: 1, hr: 1, training: 1, accessories: 1, mis: 1, retained: 1 },
+  onboard_month: { selection: 1, hr: 1, training: 1, accessories: 1, mis: 1, retained: 1 },
+};
+
+// metric → step + result (actual / planned date of that step)
+const STEP_EVENTS = [
+  ['screening', 'S04', "result='Accepted'"],
+  ['interview', 'S07', "result='Came'"],
+  ['selection', 'S08', "result='Selected'"],
+  ['hr', 'S16', "result='Joined'"],
+  ['training', 'S17', "1=1"],
+  ['accessories', 'S18', "1=1"],
+  ['mis', 'S21', "1=1"],
+  ['retained', 'S23', "result='Working'"],
+  ['agency', 'S22', "result='Paid'"],
+];
+
+r.get('/deck', async (req, res) => {
+  const cand = await all(`SELECT c.id, c.name, c.source, c.created_at, r.designation, r.company,
+      (SELECT planned_at FROM step_instances WHERE entity_type='candidate' AND entity_id=c.id AND step_code='S04') AS p
+    FROM candidates c LEFT JOIN requirements r ON r.id=c.requirement_id`);
+  const onb = await all('SELECT id, candidate_id, agency_payment FROM onboardings');
+  const onbCand = Object.fromEntries(onb.map((o) => [o.id, o]));
+  const C = Object.fromEntries(cand.map((c) => [c.id, c]));
+  const ev = [];
+  const push = (t, c, d, p, extra = {}) => c && ev.push({ t, c: c.id, d: d?.slice(0, 10) || null, p: p?.slice(0, 10) || null, ...extra });
+  for (const c of cand) push('outward', c, c.created_at, c.p || c.created_at);
+  for (const [t, code, cond] of STEP_EVENTS) {
+    const rows = await all(`SELECT entity_type, entity_id, planned_at, actual_at, result FROM step_instances WHERE step_code=? AND state='done' AND ${cond}`, code);
+    for (const x of rows) {
+      const c = x.entity_type === 'candidate' ? C[x.entity_id] : C[onbCand[x.entity_id]?.candidate_id];
+      push(t, c, x.actual_at, x.planned_at, t === 'agency' ? { amt: onbCand[x.entity_id]?.agency_payment || 0 } : {});
+    }
+  }
+  const candidates = cand.map((c) => ({ id: c.id, name: c.name, source: c.source, designation: c.designation || '', company: c.company || '' }));
+  const requirements = await all(`SELECT id, code, company, designation, status, substr(COALESCE(request_date, created_at),1,10) AS d FROM requirements`);
+  const portal = await all(`SELECT platform, posted_date AS d, amount FROM portal_payments`);
+  const targets = { ...DEFAULT_TARGETS, ...JSON.parse((await setting('deck_targets', '')) || '{}') };
+  res.json({ events: ev, candidates, requirements, portal, targets, today: new Date().toISOString().slice(0, 10) });
+});
+
+r.put('/deck/targets', requireRole(), async (req, res) => {
+  const t = req.body || {};
+  const clean = {};
+  for (const k of Object.keys(DEFAULT_TARGETS)) {
+    clean[k] = {};
+    for (const m of Object.keys(DEFAULT_TARGETS[k])) clean[k][m] = Math.max(0, Number(t?.[k]?.[m] ?? DEFAULT_TARGETS[k][m]) || 0);
+  }
+  await setSetting('deck_targets', JSON.stringify(clean));
+  res.json(clean);
+});
+
+export default r;

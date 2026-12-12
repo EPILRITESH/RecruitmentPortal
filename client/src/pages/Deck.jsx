@@ -1,0 +1,666 @@
+import { Fragment, useMemo, useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList, ResponsiveContainer, Tooltip } from 'recharts';
+import { Sprout, ChevronDown, Settings2 } from 'lucide-react';
+import { api, auth } from '../api';
+import { useApi, Spinner, Modal, Button, toast } from '../components/ui';
+
+// RECRUITMENT DECK – 2026 (VER-2): the Looker Studio report, page by page, inside the portal.
+
+const PAGES = [
+  ['1', '1) ACTUAL - RECRUITMENT SUMMARY'],
+  ['2', '2) ACTUAL - OUTWARD - 5*3 / 5*4'],
+  ['3', '3) ACTUAL - OUTWARD - Candidates'],
+  ['4', '4) PLANNED - OUTWARD - 5*3 / 5*4'],
+  ['5', '5) ACTUAL - ONBOARD - 5*3 / 5*4'],
+  ['6', '6) ACTUAL - ONBOARD - Candidates'],
+  ['7a', '7-A) ACTUAL - 5*4 Placement Weekly'],
+  ['7b', '7-B) ACTUAL - 5*4 Placement Agency'],
+  ['8', '8) RETENTION NAME WISE'],
+  ['8a', '8-A) MONTHWISE RETENTION'],
+  ['9', '9) AGENCY PAYMENT SUMMARY'],
+];
+
+const C = { outward: '#1a73e8', screening: '#12b5cb', interview: '#e52592', selection: '#e8710a', retained: '#f9ab00' };
+const PLAN = '#f0739a';
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const n0 = (v) => Number(v || 0).toLocaleString('en-US');
+const money = (v) => (v ? Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '-');
+const pct = (v) => (Number.isFinite(v) ? `${v.toFixed(2)}%` : '');
+const ratio = (a, b) => (b ? ((a - b) / b) * 100 : NaN); // Looker "x / y %" = (x − y) ÷ y
+const mKey = (d) => d?.slice(0, 7);
+const mLabel = (k, sep = '-') => (k ? `${MON[+k.slice(5, 7) - 1]}${sep}${k.slice(2, 4)}` : '');
+const ddmmyy = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}`;
+const ymd = (x) => x.toISOString().slice(0, 10);
+
+// ISO week (Mon–Sun) – WEEK-50 = 07/12/26 to 13/12/26
+function isoWeek(d) {
+  const dt = new Date(`${d}T00:00:00Z`);
+  const day = (dt.getUTCDay() + 6) % 7;
+  const mon = new Date(dt); mon.setUTCDate(dt.getUTCDate() - day);
+  const th = new Date(mon); th.setUTCDate(mon.getUTCDate() + 3);
+  const y = th.getUTCFullYear();
+  const wk = 1 + Math.floor((th - Date.UTC(y, 0, 1)) / (7 * 864e5));
+  const sun = new Date(mon); sun.setUTCDate(mon.getUTCDate() + 6);
+  return { key: `${y}-${String(wk).padStart(2, '0')}`, label: `WEEK-${wk}`, start: ymd(mon), end: ymd(sun) };
+}
+
+// colour scales
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+function heat(v, max, hex, min = 0.1) {
+  if (!v || !max) return {};
+  const a = min + (1 - min) * Math.min(1, v / max);
+  const [r, g, b] = rgb(hex);
+  return { background: `rgba(${r},${g},${b},${a.toFixed(2)})`, color: a > 0.6 ? '#fff' : undefined };
+}
+const greenHeat = (v, max) => heat(v, max, '#34a853', 0.25);
+const blueHeat = (v, max) => heat(v, max, '#1a73e8', 0.12);
+
+// ---------------------------------------------------------------- frame
+function Logo() {
+  return (
+    <div className="flex h-[58px] w-[148px] shrink-0 items-center gap-1.5 border border-[#555] bg-[#e6d8b8] px-2">
+      <Sprout className="h-8 w-8 text-[#1d6b3a]" strokeWidth={2.4} />
+      <div className="leading-none">
+        <div className="font-serif text-[19px] font-bold tracking-wide text-[#1d6b3a]">EMINENT</div>
+        <div className="mt-0.5 font-serif text-[8.5px] text-[#1d6b3a]">Paper Industries LLP</div>
+      </div>
+    </div>
+  );
+}
+const TONE = { cyan: 'bg-[#b6ecf5]', orange: 'bg-[#ff8f00]', amber: 'bg-[#ffc107]' };
+function FilterBox({ label, value, options, onChange, tone = 'cyan' }) {
+  return (
+    <label className={`relative flex h-[26px] min-w-[120px] max-w-[160px] flex-1 items-center border border-[#444]/40 px-2 text-[9px] font-medium uppercase text-slate-900 shadow-sm ${TONE[tone]}`}>
+      <span className="truncate pr-3">{value ? options.find((o) => (o.value ?? o) === value)?.label ?? value : label}</span>
+      <ChevronDown className="absolute right-1 h-3 w-3" />
+      <select className="absolute inset-0 cursor-pointer opacity-0" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{label}</option>
+        {options.map((o) => <option key={o.value ?? o} value={o.value ?? o}>{o.label ?? o}</option>)}
+      </select>
+    </label>
+  );
+}
+function DateRange({ value, onChange, today }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    const h = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
+    document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h);
+  }, []);
+  const t = new Date(`${today}T00:00:00Z`);
+  const mStart = (y, m) => ymd(new Date(Date.UTC(y, m, 1)));
+  const mEnd = (y, m) => ymd(new Date(Date.UTC(y, m + 1, 0)));
+  const y = t.getUTCFullYear(), m = t.getUTCMonth();
+  const presets = [['This month', mStart(y, m), mEnd(y, m)], ['Last month', mStart(y, m - 1), mEnd(y, m - 1)], ['This year', `${y}-01-01`, `${y}-12-31`], ['Last 90 days', ymd(new Date(t - 89 * 864e5)), today], ['All dates', '', '']];
+  const fmt = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  return (
+    <div ref={ref} className="relative min-w-[150px] max-w-[170px] flex-1">
+      <button onClick={() => setOpen(!open)} className={`flex h-[26px] w-full items-center justify-between border border-[#444]/40 px-2 text-[9px] text-slate-900 shadow-sm ${TONE.cyan}`}>
+        <span className="truncate">{value.from || value.to ? `${value.from ? fmt(value.from) : '…'} - ${value.to ? fmt(value.to) : '…'}` : 'Select date range'}</span><ChevronDown className="h-3 w-3 shrink-0" />
+      </button>
+      {open && (
+        <div className="absolute right-0 z-30 mt-1 w-64 rounded border border-slate-200 bg-white p-3 text-xs shadow-xl">
+          <div className="mb-2 flex flex-wrap gap-1">{presets.map(([l, f, to]) => (
+            <button key={l} className="rounded border border-slate-200 px-2 py-1 hover:bg-sky-50" onClick={() => { onChange({ from: f, to }); setOpen(false); }}>{l}</button>
+          ))}</div>
+          <div className="grid grid-cols-2 gap-2">
+            <label>From<input type="date" className="input !py-1 text-xs" value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} /></label>
+            <label>To<input type="date" className="input !py-1 text-xs" value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} /></label>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+function Canvas({ filters, children }) {
+  return (
+    <div className="mx-auto w-full max-w-[900px] bg-white shadow-[0_1px_4px_rgba(0,0,0,.25)]">
+      <div className="flex min-h-[78px] flex-wrap items-center gap-3 bg-[#666] px-2 py-2">
+        <Logo />
+        <div className="flex flex-1 flex-wrap items-center justify-end gap-3 pr-2">{filters}</div>
+      </div>
+      <div className="px-4 pb-10 pt-4 sm:px-6">{children}</div>
+    </div>
+  );
+}
+function Kpis({ items }) {
+  return (
+    <div className="mb-6 flex flex-wrap justify-center gap-3">
+      {items.map(([l, v]) => (
+        <div key={l} className="min-w-[78px] flex-1 rounded-xl bg-[#81c784] px-2 py-1 text-center shadow-sm" style={{ maxWidth: 150 }}>
+          <div className="truncate text-[9px] text-slate-800">{l}</div>
+          <div className="text-[17px] leading-tight text-slate-900">{n0(v)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+const Title = ({ children, className = '' }) => <div className={`mb-1 text-[11px] font-bold text-black ${className}`}>{children}</div>;
+const th = 'border-b border-slate-300 px-1.5 py-1 text-[9.5px] font-bold leading-tight text-black';
+const td = 'border-b border-black/70 px-1.5 py-[3px] text-[10px]';
+
+// ---------------------------------------------------------------- data helpers
+function useDeck(data, f) {
+  return useMemo(() => {
+    if (!data) return null;
+    const cand = Object.fromEntries(data.candidates.map((c) => [c.id, c]));
+    const ok = (c) => (!f.designation || c.designation === f.designation) && (!f.source || c.source === f.source);
+    const events = data.events.map((e) => ({ ...e, ...cand[e.c] })).filter(ok);
+    return { cand, events };
+  }, [data, f.designation, f.source]);
+}
+const inRange = (d, r) => d && (!r.from || d >= r.from) && (!r.to || d <= r.to);
+const count = (evs, t, r, by = 'd') => evs.filter((e) => e.t === t && inRange(e[by], r)).length;
+function groupCount(evs, metrics, r, keyFn, by = 'd') {
+  const g = {};
+  for (const e of evs) {
+    if (!metrics.includes(e.t) || !inRange(e[by], r)) continue;
+    const k = keyFn(e[by]); (g[k] ||= {})[e.t] = (g[k][e.t] || 0) + 1;
+  }
+  return g;
+}
+function weeksIn(r, evs, by, today) {
+  const from = r.from || evs.reduce((m, e) => (e[by] && e[by] < m ? e[by] : m), '9999');
+  let to = r.to || evs.reduce((m, e) => (e[by] && e[by] > m ? e[by] : m), '0000');
+  if (today && to > today) to = today;
+  if (from > to) return [];
+  const out = []; const seen = new Set();
+  for (let d = new Date(`${from}T00:00:00Z`); ymd(d) <= to; d.setUTCDate(d.getUTCDate() + 1)) {
+    const w = isoWeek(ymd(d)); if (!seen.has(w.key)) { seen.add(w.key); out.push(w); }
+  }
+  return out.reverse();
+}
+function monthsIn(r, evs, by, today) {
+  const from = r.from || evs.reduce((m, e) => (e[by] && e[by] < m ? e[by] : m), '9999');
+  let to = r.to || evs.reduce((m, e) => (e[by] && e[by] > m ? e[by] : m), '0000');
+  if (today && to > today) to = today;
+  if (from > to) return [];
+  const out = [];
+  for (let d = new Date(`${from.slice(0, 7)}-01T00:00:00Z`); ymd(d).slice(0, 7) <= to.slice(0, 7); d.setUTCMonth(d.getUTCMonth() + 1)) out.push(ymd(d).slice(0, 7));
+  return out.reverse();
+}
+
+// planned vs actual report (5*3 weekly / 5*4 monthly)
+function PlanTable({ title, mode, cols, evs, range, by, targets, extraPct, heatActual, today }) {
+  const periods = mode === 'week' ? weeksIn(range, evs, by, today) : monthsIn(range, evs, by, today);
+  const g = groupCount(evs, cols.map((c) => c[0]), range, (d) => (mode === 'week' ? isoWeek(d).key : mKey(d)), by);
+  const rows = periods.map((p) => ({ p, v: g[mode === 'week' ? p.key : p] || {} }));
+  const max = Object.fromEntries(cols.map(([m]) => [m, Math.max(0, ...rows.map((x) => x.v[m] || 0))]));
+  const tot = (m) => rows.reduce((s, x) => s + (x.v[m] || 0), 0);
+  const planOf = (m) => targets[m] || 0;
+  return (
+    <div className="mb-8">
+      <Title>{title}</Title>
+      <div className="max-h-[260px] overflow-auto">
+        <table className="w-full border-collapse">
+          <thead className="sticky top-0 bg-[#e0e0e0]">
+            <tr>
+              {mode === 'week' ? <><th className={th}>WEEK NO.</th><th className={th}>WEEK RANGE</th></> : <><th className={th}>MO. NO.</th><th className={th}>MONTH</th></>}
+              {cols.map(([m, pl, al]) => <Fragment key={m}><th className={`${th} text-right`}>{pl}</th><th className={`${th} text-right`}>{al}</th></Fragment>)}
+              {extraPct && <th className={`${th} text-right`}>Interview / Outward %</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ p, v }) => (
+              <tr key={p.key || p}>
+                {mode === 'week' ? <><td className={`${td} text-center`}>{p.label}</td><td className={`${td} whitespace-nowrap text-center`}>{ddmmyy(p.start)} to {ddmmyy(p.end)}</td></>
+                  : <><td className={`${td} text-center`}>{+p.slice(5, 7)}</td><td className={`${td} text-center`}>{mLabel(p)}</td></>}
+                {cols.map(([m]) => {
+                  const a = v[m] || 0;
+                  const st = heatActual ? greenHeat(a, max[m]) : a >= planOf(m) && a > 0 ? { background: '#34a853', color: '#fff' } : a > 0 ? { background: '#b7e1c1' } : {};
+                  return <Fragment key={m}><td className={`${td} text-right`} style={{ background: PLAN }}>{planOf(m)}</td><td className={`${td} text-right`} style={st}>{a}</td></Fragment>;
+                })}
+                {extraPct && <td className={`${td} text-right`} style={{ background: ratio(v.interview || 0, v.outward || 0) < 0 ? '#fde4ec' : undefined }}>{pct(ratio(v.interview || 0, v.outward || 0))}</td>}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="font-bold">
+              <td className={`${th} border-0`} /><td className={`${th} border-0 text-center`}>Grand total</td>
+              {cols.map(([m]) => <Fragment key={m}><td className={`${th} border-0 text-right`}>{n0(planOf(m) * (rows.length ? 1 : 0))}</td><td className={`${th} border-0 text-right`}>{n0(tot(m))}</td></Fragment>)}
+              {extraPct && <td className={`${th} border-0 text-right`}>{pct(ratio(tot('interview'), tot('outward')))}</td>}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function NameList({ title, head, rows }) {
+  const max = Math.max(0, ...rows.map((r) => r[1]));
+  const total = rows.reduce((s, r) => s + r[1], 0);
+  return (
+    <div>
+      <Title>{title}</Title>
+      <div className="max-h-[260px] overflow-auto">
+        <table className="w-full border-collapse">
+          <thead className="sticky top-0 bg-white"><tr><th className={`${th} text-left font-normal`}>{head}</th><th className={`${th} w-14 text-right font-normal`}>NO.</th></tr></thead>
+          <tbody>{rows.map(([n, c]) => (
+            <tr key={n}><td className={`${td} border-black/30 py-1 uppercase`}>{n}</td><td className={`${td} border-black/30 border-l text-right`} style={blueHeat(c, max)}>{c}</td></tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <div className="flex border-y border-black px-1.5 py-1 text-[10px] font-bold"><span className="flex-1">Grand total</span><span>{n0(total)}</span></div>
+    </div>
+  );
+}
+const namesOf = (evs, t, r) => {
+  const m = {};
+  for (const e of evs) if (e.t === t && inRange(e.d, r)) { const k = `${e.name}${e.designation ? ` - ${e.designation}` : ''}`; m[k] = (m[k] || 0) + 1; }
+  return Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+};
+
+// ---------------------------------------------------------------- pages
+function useFilters(today, defaultRange = 'month') {
+  const t = new Date(`${today}T00:00:00Z`);
+  const r = defaultRange === 'month' ? { from: ymd(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1))), to: ymd(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0))) } : { from: '', to: '' };
+  return useState({ designation: '', source: '', range: r, week: '', month: '', metric: '', platform: '' });
+}
+
+function Page1({ data, desigs }) {
+  const [f, setF] = useFilters(data.today, 'all');
+  const dk = useDeck(data, f);
+  const r = f.range;
+  const ev = dk.events;
+  const reqs = data.requirements.filter((x) => !f.designation || x.designation === f.designation);
+  const k = { outward: count(ev, 'outward', r), screening: count(ev, 'screening', r), interview: count(ev, 'interview', r), selection: count(ev, 'selection', r), retained: count(ev, 'retained', r) };
+  const g = groupCount(ev, Object.keys(C), r, mKey);
+  const chart = Object.keys(g).sort().reverse().slice(0, 10).map((m) => ({ m: new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }), ...Object.fromEntries(Object.keys(C).map((x) => [x, g[m][x] || 0])) }));
+  const pend = {};
+  for (const x of reqs.filter((q) => q.status === 'Open')) { const key = `${x.company}||${x.designation}`; pend[key] = (pend[key] || 0) + 1; }
+  const pendRows = Object.entries(pend).sort((a, b) => a[0].localeCompare(b[0]));
+  const names = { outward: 'No. of Outward', screening: 'No. of Screening', interview: 'No. of Interview', selection: 'No. Selection', retained: 'No. Retained' };
+  return (
+    <Canvas filters={<><FilterBox label="DESIGNATION" value={f.designation} options={desigs} onChange={(v) => setF({ ...f, designation: v })} /><DateRange value={r} today={data.today} onChange={(v) => setF({ ...f, range: v })} /></>}>
+      <Kpis items={[['Inward', reqs.filter((x) => inRange(x.d, r)).length], ['Inward Pending', reqs.filter((x) => x.status === 'Open').length], ['Outward', k.outward], ['Screening', k.screening], ['Interview', k.interview], ['No. Selection', k.selection], ['No. Retained', k.retained]]} />
+      <Title>Recruitment Status (Actual Date)</Title>
+      <div className="mb-1 flex flex-wrap gap-3 text-[9px]">{Object.entries(names).map(([x, l]) => <span key={x} className="flex items-center gap-1"><span className="h-2.5 w-2.5" style={{ background: C[x] }} />{l}</span>)}</div>
+      <div className="h-[230px]">
+        <ResponsiveContainer>
+          <BarChart data={chart} margin={{ top: 14, right: 4, left: -18, bottom: 0 }} barCategoryGap="18%">
+            <CartesianGrid vertical={false} stroke="#eee" />
+            <XAxis dataKey="m" tick={{ fontSize: 8 }} tickLine={false} />
+            <YAxis tick={{ fontSize: 8 }} axisLine={false} tickLine={false} />
+            <Tooltip wrapperStyle={{ fontSize: 11 }} />
+            {Object.keys(C).map((x) => (
+              <Bar key={x} dataKey={x} name={names[x]} fill={C[x]} isAnimationActive={false}>
+                <LabelList dataKey={x} position="top" style={{ fontSize: 7.5, fill: C[x] }} />
+              </Bar>
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="text-center text-[8px] text-slate-500">Month</div>
+      <div className="mt-8 grid gap-6 md:grid-cols-[38%_1fr]">
+        <div><Title>Recruitment Funnel (Actual Date)</Title><Funnel k={k} names={names} /></div>
+        <div>
+          <Title>PENDING INWARD LIST (As On Now)</Title>
+          <div className="max-h-[290px] overflow-auto">
+            <table className="w-full border-collapse">
+              <thead className="sticky top-0 bg-[#fbc02d]"><tr><th className={`${th} text-left`}>COMPANY ▲</th><th className={`${th} text-left`}>DESIGNATION</th><th className={`${th} w-10 text-right`}>COUNT</th></tr></thead>
+              <tbody>{pendRows.map(([key, c]) => { const [co, de] = key.split('||'); return (
+                <tr key={key}><td className={`${td} border-black/30 uppercase`}>{co}</td><td className={`${td} border-black/30 uppercase`}>{de}</td><td className={`${td} border-black/30 text-right text-white`} style={{ background: '#1a73e8' }}>{c}</td></tr>
+              ); })}</tbody>
+            </table>
+          </div>
+          <div className="mt-3 flex justify-end gap-14 px-1.5 text-[10px] font-bold"><span>Grand total</span><span>{pendRows.reduce((s, x) => s + x[1], 0)}</span></div>
+        </div>
+      </div>
+    </Canvas>
+  );
+}
+
+function Funnel({ k, names }) {
+  const keys = Object.keys(C);
+  const top = k.outward || 1;
+  const W = 120, H = 46;
+  const w = keys.map((x) => Math.max(2, (k[x] / top) * W));
+  return (
+    <div className="flex">
+      <svg width={W} height={H * keys.length} className="shrink-0">
+        {keys.map((x, i) => {
+          const a = w[i], b = w[i + 1] ?? Math.max(1, w[i] * 0.6);
+          return <polygon key={x} fill={C[x]} points={`${(W - a) / 2},${i * H} ${(W + a) / 2},${i * H} ${(W + b) / 2},${(i + 1) * H} ${(W - b) / 2},${(i + 1) * H}`} />;
+        })}
+      </svg>
+      <div className="relative ml-2 flex-1">
+        {keys.map((x, i) => (
+          <div key={x} className="absolute left-0 flex items-center" style={{ top: i * H + 6 }}>
+            <span className="-ml-2 mr-0 w-6 border-t border-dashed border-slate-400" />
+            <span className="px-1 text-[8.5px] leading-tight" style={{ background: C[x], color: '#111' }}>{Math.round((k[x] / top) * 100)}% ({n0(k[x])})<br />{names[x]}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const OUT_COLS = [['outward', 'Planned Outward', 'No. of Outward'], ['interview', 'Planned Interview', 'No. of Interview'], ['selection', 'Planned Selection', 'No. Selection'], ['retained', 'Planned Retaintion', 'No. Retained']];
+function OutwardPlan({ data, desigs, by }) {
+  const [f, setF] = useFilters(data.today);
+  const dk = useDeck(data, f);
+  const r = f.range; const ev = dk.events;
+  const tag = by === 'd' ? 'ACTUAL DATE' : 'PLANNED DATE';
+  return (
+    <Canvas filters={<><FilterBox label="DESIGNATION" value={f.designation} options={desigs} onChange={(v) => setF({ ...f, designation: v })} /><DateRange value={r} today={data.today} onChange={(v) => setF({ ...f, range: v })} /></>}>
+      <Kpis items={[['Inward No.', data.requirements.filter((x) => (!f.designation || x.designation === f.designation) && inRange(x.d, r)).length], ['No. of Outward', count(ev, 'outward', r, by)], ['No. of Screening', count(ev, 'screening', r, by)], ['No. of Interview', count(ev, 'interview', r, by)], ['No. Selection', count(ev, 'selection', r, by)], ['No. Retained', count(ev, 'retained', r, by)]]} />
+      <div className="h-6" />
+      <PlanTable today={data.today} title={`Outward - 5*3 REPORT (${tag})`} mode="week" cols={OUT_COLS} evs={ev} range={r} by={by} targets={data.targets.week} />
+      <PlanTable today={data.today} title={`Outward - 5*4 REPORT (${tag})`} mode="month" cols={OUT_COLS} evs={ev} range={r} by={by} targets={data.targets.month} extraPct heatActual={by === 'p'} />
+    </Canvas>
+  );
+}
+
+function OutwardCandidates({ data, desigs }) {
+  const [f, setF] = useFilters(data.today, 'all');
+  const dk = useDeck(data, f);
+  let r = f.range;
+  if (f.week) { const [a, b] = f.week.split('|'); r = { from: a, to: b }; }
+  if (f.month) r = { from: `${f.month}-01`, to: `${f.month}-31` };
+  const ev = dk.events;
+  const weeks = weeksIn({ from: '', to: data.today }, ev.filter((e) => e.t === 'interview'), 'd').slice(0, 30).map((w) => ({ value: `${w.start}|${w.end}`, label: w.label }));
+  const months = monthsIn({ from: '', to: data.today }, ev.filter((e) => e.t === 'interview'), 'd').map((m) => ({ value: m, label: mLabel(m, '.') }));
+  return (
+    <Canvas filters={<>
+      <FilterBox label="WEEK NO." value={f.week} options={weeks} onChange={(v) => setF({ ...f, week: v, month: '' })} />
+      <FilterBox label="MONTH" value={f.month} options={months} onChange={(v) => setF({ ...f, month: v, week: '' })} />
+      <FilterBox label="DESIGNATION" value={f.designation} options={desigs} onChange={(v) => setF({ ...f, designation: v })} />
+      <DateRange value={f.range} today={data.today} onChange={(v) => setF({ ...f, range: v, week: '', month: '' })} />
+    </>}>
+      <div className="mx-auto max-w-[620px]"><Kpis items={[['No. of Interview', count(ev, 'interview', r)], ['No. Selection', count(ev, 'selection', r)], ['No. Retained', count(ev, 'retained', r)]]} /></div>
+      <div className="grid gap-6 md:grid-cols-2">
+        <NameList title="INTERVIEWED CANDIDATES (Actual Date)" head="Interview - Candidates" rows={namesOf(ev, 'interview', r)} />
+        <NameList title="SELECTED CANDIDATES (Actual Date)" head="Selected - Candidates" rows={namesOf(ev, 'selection', r)} />
+        <div className="hidden md:block" />
+        <NameList title="RETAINED CANDIDATES (Actual Date)" head="Retained - Candidates" rows={namesOf(ev, 'retained', r)} />
+      </div>
+    </Canvas>
+  );
+}
+
+const ONB_COLS = [['selection', 'Planned Selection', 'No. Selection'], ['hr', 'Planned HR Orientation', 'No. HR Orientation'], ['training', 'Planned No. Training', 'No. Training'],
+  ['accessories', 'Plnned Accessories Provided', 'No. Accessories Provided'], ['mis', 'Planned MIS Scoring', 'No. MIS Scoring'], ['retained', 'Planned Retained', 'No. Retained']];
+function OnboardPlan({ data, desigs }) {
+  const [f, setF] = useFilters(data.today);
+  const dk = useDeck(data, f);
+  const r = f.range; const ev = dk.events;
+  return (
+    <Canvas filters={<><FilterBox label="DESIGNATION" value={f.designation} options={desigs} onChange={(v) => setF({ ...f, designation: v })} /><DateRange value={r} today={data.today} onChange={(v) => setF({ ...f, range: v })} /></>}>
+      <Kpis items={[['No. Selection', count(ev, 'selection', r)], ['No. HR Orientation', count(ev, 'hr', r)], ['No. Accessories Provided', count(ev, 'accessories', r)], ['No. MIS Scoring', count(ev, 'mis', r)], ['No. Retained', count(ev, 'retained', r)]]} />
+      <div className="h-6" />
+      <PlanTable today={data.today} title="Onboarding - 5*3 REPORT (ACTUAL DATE)" mode="week" cols={ONB_COLS} evs={ev} range={r} by="d" targets={data.targets.onboard_week} />
+      <PlanTable today={data.today} title="Onboarding - 5*4 REPORT (ACTUAL DATE)" mode="month" cols={ONB_COLS} evs={ev} range={r} by="d" targets={data.targets.onboard_month} />
+    </Canvas>
+  );
+}
+
+function OnboardCandidates({ data, desigs }) {
+  const [f, setF] = useFilters(data.today, 'all');
+  const dk = useDeck(data, f);
+  let r = f.range;
+  if (f.month) r = { from: `${f.month}-01`, to: `${f.month}-31` };
+  const ev = dk.events;
+  const months = monthsIn({ from: '', to: data.today }, ev.filter((e) => e.t === 'hr'), 'd').map((m) => ({ value: m, label: mLabel(m, '.') }));
+  return (
+    <Canvas filters={<>
+      <FilterBox label="MONTH" value={f.month} options={months} onChange={(v) => setF({ ...f, month: v })} />
+      <FilterBox label="DESIGNATION" value={f.designation} options={desigs} onChange={(v) => setF({ ...f, designation: v })} />
+      <DateRange value={f.range} today={data.today} onChange={(v) => setF({ ...f, range: v, month: '' })} />
+    </>}>
+      <div className="mx-auto max-w-[760px]"><Kpis items={[['No. HR Orientation', count(ev, 'hr', r)], ['No. Training', count(ev, 'training', r)], ['No. Accessories Provided', count(ev, 'accessories', r)], ['No. Retained', count(ev, 'retained', r)]]} /></div>
+      <div className="grid gap-6 md:grid-cols-2">
+        <NameList title="HR ORIENTATION – JOINED (Actual Date)" head="Joined - Candidates" rows={namesOf(ev, 'hr', r)} />
+        <NameList title="TRAINING DONE (Actual Date)" head="Training - Candidates" rows={namesOf(ev, 'training', r)} />
+        <NameList title="ACCESSORIES PROVIDED (Actual Date)" head="Accessories - Candidates" rows={namesOf(ev, 'accessories', r)} />
+        <NameList title="RETAINED – 90 DAYS (Actual Date)" head="Retained - Candidates" rows={namesOf(ev, 'retained', r)} />
+      </div>
+    </Canvas>
+  );
+}
+
+const SRC_ORDER = ['WORK INDIA', 'APNA JOB', 'LINKEDIN', 'U N PLACEMENT', 'STAFF REFERENCE', 'RISHI JOBS', 'NILESH BAROT', 'PLEASANT INC', 'KAMKAJ RECRUITMENT'];
+const sortSrc = (a) => [...a].sort((x, y) => ((SRC_ORDER.indexOf(x) + 1 || 99) - (SRC_ORDER.indexOf(y) + 1 || 99)) || x.localeCompare(y));
+const METRICS = [['outward', 'NO. OF OUTWARD'], ['interview', 'NO. OF INTERVIEW'], ['selection', 'NO. OF SELECTION'], ['agency', 'AGENCY PAYMENT']];
+function WeeklyPortal({ data }) {
+  const [f, setF] = useFilters(data.today, 'all');
+  const cm = Object.fromEntries(data.candidates.map((c) => [c.id, c]));
+  const ev = data.events.map((e) => ({ ...e, ...cm[e.c] }));
+  const sources = sortSrc([...new Set(data.candidates.map((c) => c.source))]);
+  const g = {};
+  for (const e of ev) {
+    if (!METRICS.some(([m]) => m === e.t) || !e.d) continue;
+    const w = isoWeek(e.d).key; ((g[w] ||= {})[e.t] ||= {})[e.source] = (g[w][e.t][e.source] || 0) + 1;
+  }
+  const weeks = Object.keys(g).sort().reverse();
+  const label = (k) => `WEEK-${+k.slice(5)}`;
+  const rows = weeks.filter((w) => !f.week || w === f.week).flatMap((w) => METRICS.filter(([m]) => !f.metric || m === f.metric).map(([m, l]) => ({ w, m, l, v: g[w][m] || {} })));
+  return (
+    <Canvas filters={<>
+      <FilterBox tone="orange" label="WEEK" value={f.week} options={weeks.slice(0, 60).map((w) => ({ value: w, label: label(w) }))} onChange={(v) => setF({ ...f, week: v })} />
+      <FilterBox tone="orange" label="METRIC" value={f.metric} options={METRICS.map(([value, label]) => ({ value, label }))} onChange={(v) => setF({ ...f, metric: v })} />
+    </>}>
+      <div className="h-6" />
+      <Title>WEEKLY PORTAL SUMMARY</Title>
+      <div className="max-h-[560px] overflow-auto">
+        <table className="w-full border-collapse">
+          <thead className="sticky top-0 bg-[#ff8f00]"><tr><th className={th}>WEEK</th><th className={`${th} text-left`}>METRIC</th>{sources.map((s) => <th key={s} className={`${th} text-left`}>{s}</th>)}</tr></thead>
+          <tbody>{rows.map((x) => (
+            <tr key={x.w + x.m}><td className={`${td} border-black/40 text-center`}>{label(x.w)}</td><td className={`${td} border-black/40 w-24`}>{x.l}</td>{sources.map((s) => <td key={s} className={`${td} border-black/40`}>{x.v[s] || 0}</td>)}</tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </Canvas>
+  );
+}
+
+const AG_COLS = [['outward', 'No. of Outward', '#1a73e8'], ['share', 'No. of Outward %', '#12b5cb'], ['interview', 'No. of Interview', '#e52592'], ['selection', 'No. Selection', '#e8710a'],
+  ['selpct', 'No. Selection %', '#f9ab00'], ['selint', 'Selection / Interview %', '#7cb342'], ['intout', 'Interview / Outward %', '#5e35b1']];
+function agencyRow(v, monthTotal) {
+  const o = v.outward || 0, i = v.interview || 0, s = v.selection || 0;
+  return { outward: o, share: monthTotal ? (o / monthTotal) * 100 : 0, interview: i, selection: s, selpct: o ? (s / o) * 100 : 0, selint: ratio(s, i), intout: ratio(i, o) };
+}
+function AgencyTable({ title, rows, withMonth }) {
+  const max = Object.fromEntries(AG_COLS.map(([k]) => [k, Math.max(0, ...rows.map((x) => Math.abs(x[k]) || 0))]));
+  const show = (k, v) => (['share', 'selpct', 'selint', 'intout'].includes(k) ? (Number.isFinite(v) ? `${Math.round(v * 100) / 100}%` : '') : n0(v));
+  const tot = rows.reduce((a, x) => ({ outward: a.outward + x.outward, interview: a.interview + x.interview, selection: a.selection + x.selection }), { outward: 0, interview: 0, selection: 0 });
+  const T = agencyRow(tot, tot.outward);
+  return (
+    <div className="mb-10">
+      <Title>{title}</Title>
+      <div className="border border-black">
+        <div className="max-h-[300px] overflow-auto">
+          <table className="w-full border-collapse">
+            <thead className="sticky top-0 bg-[#fbbc04]"><tr><th className={th}>#</th>{withMonth && <th className={th}>MONTH</th>}<th className={`${th} text-left`}>CANDIDATE FROM</th>{AG_COLS.map(([k, l]) => <th key={k} className={`${th} text-right`}>{l}</th>)}</tr></thead>
+            <tbody>{rows.map((x, i) => (
+              <tr key={i}><td className={`${td} border-black/20`}>{i + 1}.</td>{withMonth && <td className={`${td} border-black/20 text-center`}>{mLabel(x.month)}</td>}<td className={`${td} border-black/20`}>{x.source}</td>
+                {AG_COLS.map(([k, , col]) => <td key={k} className={`${td} border-black/20 text-right`} style={heat(Math.abs(x[k]) || 0, max[k], col, 0.12)}>{show(k, x[k])}</td>)}</tr>
+            ))}</tbody>
+            <tfoot className="sticky bottom-0 bg-white"><tr className="font-bold">
+              <td className={`${th} border-t border-slate-300`} colSpan={withMonth ? 3 : 2}><span className="pl-10">Grand total</span></td>
+              {AG_COLS.map(([k]) => <td key={k} className={`${th} border-t border-slate-300 text-right`}>{show(k, T[k])}</td>)}
+            </tr></tfoot>
+          </table>
+        </div>
+        <div className="px-2 pb-1 text-right text-[9px] text-slate-500">1 - {rows.length} / {rows.length}</div>
+      </div>
+    </div>
+  );
+}
+function AgencyPerf({ data, desigs }) {
+  const [f, setF] = useFilters(data.today);
+  const dk = useDeck(data, f);
+  const r = f.range; const ev = dk.events;
+  const sources = sortSrc([...new Set(data.candidates.map((c) => c.source))]);
+  const byMS = {}; const bySrc = {};
+  for (const e of ev) {
+    if (!['outward', 'interview', 'selection'].includes(e.t) || !inRange(e.d, r)) continue;
+    const k = `${mKey(e.d)}|${e.source}`; (byMS[k] ||= {})[e.t] = (byMS[k][e.t] || 0) + 1;
+    (bySrc[e.source] ||= {})[e.t] = (bySrc[e.source][e.t] || 0) + 1;
+  }
+  const mTot = {};
+  for (const [k, v] of Object.entries(byMS)) mTot[k.split('|')[0]] = (mTot[k.split('|')[0]] || 0) + (v.outward || 0);
+  const rows = Object.entries(byMS).map(([k, v]) => { const [month, source] = k.split('|'); return { month, source, ...agencyRow(v, mTot[month]) }; })
+    .sort((a, b) => b.month.localeCompare(a.month) || b.outward - a.outward);
+  const all = Object.values(bySrc).reduce((s, v) => s + (v.outward || 0), 0);
+  const sum = Object.entries(bySrc).map(([source, v]) => ({ source, ...agencyRow(v, all) })).sort((a, b) => b.outward - a.outward);
+  return (
+    <Canvas filters={<>
+      <FilterBox label="DESIGNATION" value={f.designation} options={desigs} onChange={(v) => setF({ ...f, designation: v })} />
+      <FilterBox label="CANDIDATE FROM" value={f.source} options={sources} onChange={(v) => setF({ ...f, source: v })} />
+      <DateRange value={r} today={data.today} onChange={(v) => setF({ ...f, range: v })} />
+    </>}>
+      <AgencyTable title="MONTH WISE PLACEMENT AGENCY - PERFORMAN (ACTUAL DATE)" rows={rows} withMonth />
+      <AgencyTable title="PLACEMENT AGNECY - PERFORMANCE SUMMARY" rows={sum} />
+    </Canvas>
+  );
+}
+
+function RetentionNames({ data }) {
+  const ret = data.events.filter((e) => e.t === 'retained' && e.d).map((e) => ({ ...e, name: data.candidates.find((c) => c.id === e.c)?.name }));
+  const months = [...new Set(ret.map((e) => mKey(e.d)))].sort().reverse();
+  const names = {};
+  for (const e of ret) (names[e.name] ||= {})[mKey(e.d)] = (names[e.name][mKey(e.d)] || 0) + 1;
+  const rows = Object.entries(names).sort((a, b) => Object.keys(a[1])[0].localeCompare(Object.keys(b[1])[0]) || a[0].localeCompare(b[0]));
+  return (
+    <Canvas>
+      <div className="h-2" />
+      <div className="mb-2 text-center text-[11px] font-bold">Month wise Retention Report</div>
+      <div className="max-h-[560px] overflow-auto border border-black/60">
+        <table className="w-full border-collapse">
+          <thead className="sticky top-0 bg-white">
+            <tr><th colSpan={months.length + 1} className="bg-[#fbbc04] px-2 py-1 text-right text-[10px] font-bold">Month / Record Count</th></tr>
+            <tr><th className={`${th} text-left font-normal`}>NAME</th>{months.map((m) => <th key={m} className={`${th} text-right font-normal`}>{mLabel(m, '.')}</th>)}</tr>
+          </thead>
+          <tbody>{rows.map(([n, v]) => (
+            <tr key={n}><td className={`${td} max-w-[120px] truncate border-black/20 border-r`}>{n}</td>{months.map((m) => <td key={m} className={`${td} border-black/20 text-right`} style={v[m] ? { background: '#eef3fd', color: '#e8590c' } : {}}>{v[m] || 0}</td>)}</tr>
+          ))}</tbody>
+          <tfoot><tr className="font-bold"><td className={`${th} border-t border-black`}>Grand total</td>{months.map((m) => <td key={m} className={`${th} border-t border-black text-right`}>{ret.filter((e) => mKey(e.d) === m).length}</td>)}</tr></tfoot>
+        </table>
+      </div>
+    </Canvas>
+  );
+}
+
+function RetentionMonthNames({ data }) {
+  const y = data.today.slice(0, 4);
+  const months = Array.from({ length: +data.today.slice(5, 7) }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`);
+  const by = {};
+  for (const e of data.events) if (e.t === 'retained' && e.d && months.includes(mKey(e.d))) (by[mKey(e.d)] ||= []).push(data.candidates.find((c) => c.id === e.c)?.name);
+  const n = Math.max(0, ...Object.values(by).map((a) => a.length));
+  const rows = Array.from({ length: n }, (_, i) => months.map((m) => { const a = by[m] || []; return a[a.length - n + i] || '-'; }));
+  return (
+    <Canvas>
+      <div className="h-6" />
+      <Title>MONTHWISE RETATION WITH NAMES</Title>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse">
+          <thead className="bg-[#ff8f00]"><tr><th className={th} />{months.map((m) => <th key={m} className={`${th} text-left`}>{mLabel(m)}</th>)}</tr></thead>
+          <tbody>{rows.map((r, i) => (
+            <tr key={i}><td className={`${td} border-black/30`}>{i + 1}.</td>{r.map((x, j) => <td key={j} className={`${td} border-black/30 align-top`}>{x}</td>)}</tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <div className="mt-6 text-right text-[10px] text-slate-500">1 - {rows.length} / {rows.length}</div>
+    </Canvas>
+  );
+}
+
+function PaymentSummary({ data }) {
+  const [f, setF] = useFilters(data.today, 'all');
+  const pays = [
+    ...data.portal.filter((p) => p.d).map((p) => ({ m: mKey(p.d), plat: p.platform, a: p.amount })),
+    ...data.events.filter((e) => e.t === 'agency' && e.d && e.amt).map((e) => ({ m: mKey(e.d), plat: data.candidates.find((c) => c.id === e.c)?.source, a: e.amt })),
+  ];
+  const allMonths = [...new Set(pays.map((p) => p.m))].sort();
+  const allPlats = sortSrc([...new Set(pays.map((p) => p.plat))]);
+  const months = allMonths.filter((m) => !f.month || m === f.month);
+  const plats = allPlats.filter((p) => !f.platform || p === f.platform);
+  const v = {};
+  for (const p of pays) v[`${p.m}|${p.plat}`] = (v[`${p.m}|${p.plat}`] || 0) + p.a;
+  const cell = (m, p) => v[`${m}|${p}`] || 0;
+  const max = Math.max(0, ...months.flatMap((m) => plats.map((p) => cell(m, p))));
+  const rowT = (m) => plats.reduce((s, p) => s + cell(m, p), 0);
+  const colT = (p) => months.reduce((s, m) => s + cell(m, p), 0);
+  return (
+    <Canvas filters={<>
+      <FilterBox tone="amber" label="Month" value={f.month} options={allMonths.map((m) => ({ value: m, label: mLabel(m, '.') }))} onChange={(x) => setF({ ...f, month: x })} />
+      <FilterBox tone="amber" label="Platform" value={f.platform} options={allPlats} onChange={(x) => setF({ ...f, platform: x })} />
+    </>}>
+      <div className="h-6" />
+      <Title>MONTHWISE PLACEMENT AGENCY - PAYMENT SUMMARY</Title>
+      <div className="overflow-x-auto border border-black">
+        <table className="w-full border-collapse">
+          <thead>
+            <tr><th colSpan={plats.length + 3} className="px-2 pt-1 text-right text-[13px] font-semibold">Platform / Payment</th></tr>
+            <tr>
+              <th className={`${th} border-b border-black text-left font-normal`}>Month No</th><th className={`${th} border-b border-black border-r text-left font-normal`}>Month</th>
+              {plats.map((p) => <th key={p} className={`${th} border-b border-black border-r border-r-slate-200 text-right font-normal`}>{p}</th>)}
+              <th className={`${th} border-b border-l border-black text-right`}>Grand total</th>
+            </tr>
+          </thead>
+          <tbody>{months.map((m) => (
+            <tr key={m}>
+              <td className={`${td} border-black/30`}>{+m.slice(5)}</td><td className={`${td} border-black/30 border-r border-r-black`}>{mLabel(m, '.')}</td>
+              {plats.map((p) => <td key={p} className={`${td} border-black/30 border-r border-r-slate-200 text-right`} style={blueHeat(cell(m, p), max)}>{money(cell(m, p))}</td>)}
+              <td className={`${td} border-black/30 border-l border-l-black text-right font-bold`}>{money(rowT(m))}</td>
+            </tr>
+          ))}</tbody>
+          <tfoot><tr className="font-bold">
+            <td className={`${th} border-t-2 border-black`} colSpan={2}>Grand total</td>
+            {plats.map((p) => <td key={p} className={`${th} border-t-2 border-black text-right`}>{money(colT(p))}</td>)}
+            <td className={`${th} border-t-2 border-l border-black text-right`}>{money(plats.reduce((s, p) => s + colT(p), 0))}</td>
+          </tr></tfoot>
+        </table>
+      </div>
+      <p className="mt-2 text-[9px] text-slate-500">Portal Payment (by posted date) + placement agency payments (Step 22 “Paid”, by paid date, platform = candidate source).</p>
+    </Canvas>
+  );
+}
+
+function TargetsModal({ targets, onClose, onSaved }) {
+  const [t, setT] = useState(JSON.parse(JSON.stringify(targets)));
+  const L = { week: 'Outward – per week (5*3)', month: 'Outward – per month (5*4)', onboard_week: 'Onboarding – per week', onboard_month: 'Onboarding – per month' };
+  const save = async () => { await api('/deck/targets', { method: 'PUT', body: t }); toast('Targets saved'); onSaved(); onClose(); };
+  return (
+    <Modal open onClose={onClose} title="Planned targets (pink columns)" footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save}>Save</Button></>}>
+      <div className="space-y-4">{Object.keys(L).map((k) => (
+        <div key={k}><div className="mb-1 text-sm font-semibold">{L[k]}</div>
+          <div className="grid grid-cols-3 gap-2">{Object.keys(t[k]).map((m) => (
+            <label key={m} className="text-xs capitalize text-slate-500">{m === 'hr' ? 'HR orientation' : m === 'mis' ? 'MIS scoring' : m}
+              <input type="number" min="0" className="input !py-1" value={t[k][m]} onChange={(e) => setT({ ...t, [k]: { ...t[k], [m]: e.target.value } })} /></label>
+          ))}</div></div>
+      ))}</div>
+    </Modal>
+  );
+}
+
+export default function Deck() {
+  const [params, setParams] = useSearchParams();
+  const page = PAGES.some(([k]) => k === params.get('page')) ? params.get('page') : '1';
+  const { data, reload } = useApi('/deck');
+  const [targets, setTargets] = useState(false);
+  const desigs = useMemo(() => [...new Set((data?.candidates || []).map((c) => c.designation).filter(Boolean))].sort(), [data]);
+  const isAdmin = auth.user?.role === 'admin';
+  const P = { 1: Page1, 2: (p) => <OutwardPlan {...p} by="d" />, 3: OutwardCandidates, 4: (p) => <OutwardPlan {...p} by="p" />, 5: OnboardPlan, 6: OnboardCandidates,
+    '7a': WeeklyPortal, '7b': AgencyPerf, 8: RetentionNames, '8a': RetentionMonthNames, 9: PaymentSummary }[page];
+  return (
+    <div className="-mx-4 -my-6 flex min-h-screen flex-col bg-[#eeeeee] sm:-mx-6 lg:flex-row">
+      <aside className="shrink-0 border-b border-slate-200 bg-white lg:w-56 lg:border-b-0 lg:border-r">
+        <div className="px-4 pb-2 pt-4 text-[11px] font-semibold text-slate-600">RECRUITMENT DECK - 2026 (VER-2)</div>
+        <nav className="flex gap-1 overflow-x-auto px-2 pb-2 lg:flex-col lg:overflow-visible">
+          {PAGES.map(([k, l]) => (
+            <button key={k} onClick={() => setParams({ page: k }, { replace: true })}
+              className={`shrink-0 truncate rounded-r-full px-3 py-2 text-left text-[10px] font-medium lg:shrink ${page === k ? 'bg-[#c2dbff] text-[#0b57d0]' : 'text-slate-600 hover:bg-slate-100'}`}>{l}</button>
+          ))}
+        </nav>
+        {isAdmin && <button onClick={() => setTargets(true)} className="mx-3 mb-3 hidden items-center gap-1 text-[10px] text-slate-500 hover:text-slate-800 lg:flex"><Settings2 className="h-3 w-3" />Planned targets</button>}
+      </aside>
+      <main className="min-w-0 flex-1 overflow-x-auto p-3 sm:p-6">
+        {!data ? <Spinner /> : <P key={page} data={data} desigs={desigs} />}
+      </main>
+      {targets && data && <TargetsModal targets={data.targets} onClose={() => setTargets(false)} onSaved={reload} />}
+    </div>
+  );
+}

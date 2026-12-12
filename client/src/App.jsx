@@ -3,7 +3,7 @@ import { auth } from './api';
 import { Toaster } from './components/ui';
 import Layout from './components/Layout';
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
+import Deck from './pages/Deck';
 import Looker from './pages/Looker';
 import Rescue from './pages/Rescue';
 import Requirements from './pages/Requirements';
@@ -32,7 +32,7 @@ export default function App() {
         <Route path="/apply/:token" element={<Apply />} />
         <Route path="/feedback/:token" element={<Feedback />} />
         <Route element={<Private><Layout /></Private>}>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Deck />} />
           <Route path="/looker" element={<Looker />} />
           <Route path="/tasks" element={<Navigate to="/looker" replace />} />
           <Route path="/rescue" element={<Rescue />} />
