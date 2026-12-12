@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Link } from 'react-router-dom';
-import { MessageCircle, Phone, RefreshCw } from 'lucide-react';
+import { MessageCircle, RefreshCw } from 'lucide-react';
 import { auth, fmtDate } from '../api';
 import { FollowModal } from './Rescue';
 import { useApi, Spinner, Tabs } from '../components/ui';
@@ -133,7 +133,6 @@ export default function Looker() {
   );
   const contact = (t) => t.mobile && (
     <span className="ml-1 inline-flex gap-1 align-middle">
-      <a href={`tel:${t.mobile}`} title="Call" className="text-slate-500 hover:text-slate-800"><Phone className="h-3.5 w-3.5" /></a>
       <button onClick={() => setMsg(t)} title="WhatsApp" className="text-[#1ebe5b]"><MessageCircle className="h-3.5 w-3.5" /></button>
     </span>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { MessageCircle, Phone } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import { api, fmtDate, relTime, inr } from '../api';
 import { useApi, Spinner, Card, Button, StatusBadge, Field, ErrorBox, toast } from '../components/ui';
 import { StepTracker, TaskModal } from '../components/workflow';
@@ -40,7 +40,6 @@ export default function OnboardingDetail() {
           </div>
         </div>
         <div className="flex gap-2">
-          <a href={`tel:${o.mobile}`}><Button variant="secondary" icon={Phone}>Call</Button></a>
           <Button variant="whatsapp" icon={MessageCircle} onClick={() => setMsg('selection')}>WhatsApp</Button>
         </div>
       </div>
