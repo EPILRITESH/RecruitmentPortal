@@ -1,9 +1,9 @@
 /**
  * EPIL Recruitment Portal – daily Google Sheet backup (runs every day at 7 PM IST).
  *
- * Where it lives: the "EPIL Recruitment Portal – Live Backup" Google Sheet → Extensions → Apps Script.
+ * Where it lives: the "EPIL Recruitment Portal – Backup" Google Sheet → Extensions → Apps Script.
  * What it does at 7 PM:
- *   1. Downloads every portal table from /api/backup/export (protected by the backup key).
+ *   1. Downloads all recruitment data (Inward, Outward, Interview Forms, Onboarding, JDs, payments, logs) from /api/backup/export (protected by the backup key).
  *   2. Overwrites one tab per table in this sheet (always the latest copy).
  *   3. Saves a dated .xlsx copy of the whole sheet in the backup folder (kept for KEEP_DAYS days).
  *   4. Adds a row to the "Backup Log" tab and emails the people in EMAILS.
@@ -12,11 +12,10 @@
  */
 const PORTAL_URL = 'https://epil-recruitment.epil.workers.dev/api/backup/export';
 const BACKUP_KEY = 'PASTE-BACKUP-KEY-HERE';
-const EMAILS = ['2019paper@gmail.com', 'eminentpaperindustry@gmail.com'];
+const EMAILS = ['2019paper@gmail.com'];
 const FOLDER_ID = '1HDEJe5ZZsm3JVh4sf1ZlEBQN2yaTaENB'; // "EPIL Recruitment Portal – Backups"
 const KEEP_DAYS = 60;
 const TZ = 'Asia/Kolkata';
-const FIRST = ['requirements', 'candidates', 'step_instances', 'onboardings', 'jds', 'placement_payments', 'portal_payments', 'users', 'masters', 'steps'];
 
 /** Run once: creates the daily 7 PM trigger (replaces an older one). */
 function setup() {
@@ -32,7 +31,7 @@ function runBackup() {
     const res = UrlFetchApp.fetch(PORTAL_URL, { headers: { 'X-Backup-Key': BACKUP_KEY }, muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) throw new Error(`Portal answered ${res.getResponseCode()}: ${res.getContentText().slice(0, 200)}`);
     const data = JSON.parse(res.getContentText());
-    const names = FIRST.filter((n) => data.tables[n]).concat(Object.keys(data.tables).filter((n) => FIRST.indexOf(n) < 0));
+    const names = Object.keys(data.tables);
     let total = 0;
     const counts = [];
     names.forEach((n) => {
@@ -52,6 +51,8 @@ function runBackup() {
       total += t.rows.length;
       counts.push(`${n}: ${t.rows.length}`);
     });
+    // tabs that are no longer part of the backup are removed
+    ss.getSheets().forEach((sh) => { if (sh.getName() !== 'Backup Log' && names.indexOf(sh.getName()) < 0) ss.deleteSheet(sh); });
     SpreadsheetApp.flush();
 
     // dated .xlsx copy + clean-up of old copies
@@ -73,10 +74,10 @@ function runBackup() {
       to: EMAILS.join(','),
       subject: `✅ Recruitment portal backup done – ${stamp}`,
       htmlBody: `<p>The daily backup of the EPIL Recruitment Portal is done.</p>
-        <p><b>Time:</b> ${stamp} (IST)<br><b>Tables:</b> ${names.length}<br><b>Total rows:</b> ${total}</p>
+        <p><b>Time:</b> ${stamp} (IST)<br><b>Tabs:</b> ${names.length}<br><b>Total rows:</b> ${total}</p>
         <p><b>Live backup sheet:</b> <a href="${ss.getUrl()}">${ss.getName()}</a><br>
         <b>Today's copy:</b> <a href="${copy.getUrl()}">${copy.getName()}</a></p>
-        <p style="color:#666">${counts.slice(0, 10).join(' · ')}</p>`,
+        <p style="color:#666">${counts.join(' · ')}</p>`,
     });
   } catch (e) {
     log_(ss, [stamp, 'FAILED', '', '', '', String(e && e.message || e)]);
