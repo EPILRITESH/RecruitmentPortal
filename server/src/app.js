@@ -16,6 +16,7 @@ import jdRoutes from './routes/jd.js';
 import rescueRoutes from './routes/rescue.js';
 import misRoutes from './routes/mis.js';
 import publicRoutes from './routes/public.js';
+import paymentRoutes from './routes/payments.js';
 
 const SEED_VERSION = '7';
 let ready = null;
@@ -89,6 +90,7 @@ export function createApp() {
   app.use('/api', jobRoutes);
   app.use('/api', jdRoutes);
   app.use('/api', rescueRoutes);
+  app.use('/api', paymentRoutes);
   app.use('/api', recruitRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
   return app;

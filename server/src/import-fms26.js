@@ -307,8 +307,8 @@ async function main() {
         const platform = up(c(2));
         const amount = num(c(5));
         if (!platform || !amount) continue;
-        await run('INSERT INTO portal_payments(platform, post_name, posted_date, closed_date, amount, invoice, created_at) VALUES(?,?,?,?,?,?,?)',
-          platform, s(c(1)), (d(c(3)) || '').slice(0, 10) || null, (d(c(4)) || '').slice(0, 10) || null, amount, s(c(6)), d(c(0)) || now());
+        await run('INSERT INTO portal_payments(platform, post_name, candidate_name, posted_date, closed_date, amount, invoice, created_at) VALUES(?,?,?,?,?,?,?,?)',
+          platform, s(c(1)), s(c(7)), (d(c(3)) || '').slice(0, 10) || null, (d(c(4)) || '').slice(0, 10) || null, amount, s(c(6)), d(c(0)) || now());
         nPay++;
       }
     }
