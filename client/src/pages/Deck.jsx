@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList, ResponsiveContainer, Tooltip } from 'recharts';
-import { Sprout, ChevronDown, Settings2 } from 'lucide-react';
+import { ChevronDown, Settings2 } from 'lucide-react';
 import { api, auth } from '../api';
 import { useApi, Spinner, Modal, Button, toast } from '../components/ui';
 
@@ -27,7 +27,7 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 const n0 = (v) => Number(v || 0).toLocaleString('en-US');
 const money = (v) => (v ? Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '-');
 const pct = (v) => (Number.isFinite(v) ? `${v.toFixed(2)}%` : '');
-const ratio = (a, b) => (b ? ((a - b) / b) * 100 : NaN); // Looker "x / y %" = (x − y) ÷ y
+const ratio = (a, b) => (b ? (a / b) * 100 : NaN); // "x / y %" = x ÷ y × 100 (e.g. 5 interviews / 50 outward = 10%)
 const mKey = (d) => d?.slice(0, 7);
 const mLabel = (k, sep = '-') => (k ? `${MON[+k.slice(5, 7) - 1]}${sep}${k.slice(2, 4)}` : '');
 const ddmmyy = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}`;
@@ -59,12 +59,8 @@ const blueHeat = (v, max) => heat(v, max, '#1a73e8', 0.12);
 // ---------------------------------------------------------------- frame
 function Logo() {
   return (
-    <div className="flex h-[58px] w-[148px] shrink-0 items-center gap-1.5 border border-[#555] bg-[#e6d8b8] px-2">
-      <Sprout className="h-8 w-8 text-[#1d6b3a]" strokeWidth={2.4} />
-      <div className="leading-none">
-        <div className="font-serif text-[19px] font-bold tracking-wide text-[#1d6b3a]">EMINENT</div>
-        <div className="mt-0.5 font-serif text-[8.5px] text-[#1d6b3a]">Paper Industries LLP</div>
-      </div>
+    <div className="flex h-[58px] w-[148px] shrink-0 items-center justify-center border border-[#555] bg-[#e6d8b8] px-1.5">
+      <img src="/eminent-logo.png" alt="Eminent Paper Industries LLP" className="max-h-[52px] max-w-full mix-blend-multiply" />
     </div>
   );
 }
@@ -182,9 +178,9 @@ function monthsIn(r, evs, by, today) {
 }
 
 // planned vs actual report (5*3 weekly / 5*4 monthly)
-function PlanTable({ title, mode, cols, evs, range, by, targets, extraPct, heatActual, today }) {
+function PlanTable({ title, mode, cols, evs, range, by, targets, pcts = [], heatActual, today }) {
   const periods = mode === 'week' ? weeksIn(range, evs, by, today) : monthsIn(range, evs, by, today);
-  const g = groupCount(evs, cols.map((c) => c[0]), range, (d) => (mode === 'week' ? isoWeek(d).key : mKey(d)), by);
+  const g = groupCount(evs, [...new Set([...cols.map((c) => c[0]), ...pcts.flatMap(([a, b]) => [a, b])])], range, (d) => (mode === 'week' ? isoWeek(d).key : mKey(d)), by);
   const rows = periods.map((p) => ({ p, v: g[mode === 'week' ? p.key : p] || {} }));
   const max = Object.fromEntries(cols.map(([m]) => [m, Math.max(0, ...rows.map((x) => x.v[m] || 0))]));
   const tot = (m) => rows.reduce((s, x) => s + (x.v[m] || 0), 0);
@@ -198,20 +194,20 @@ function PlanTable({ title, mode, cols, evs, range, by, targets, extraPct, heatA
             <tr>
               {mode === 'week' ? <><th className={th}>WEEK NO.</th><th className={th}>WEEK RANGE</th></> : <><th className={th}>MO. NO.</th><th className={th}>MONTH</th></>}
               {cols.map(([m, pl, al]) => <Fragment key={m}><th className={`${th} text-right`}>{pl}</th><th className={`${th} text-right`}>{al}</th></Fragment>)}
-              {extraPct && <th className={`${th} text-right`}>Interview / Outward %</th>}
+              {pcts.map(([, , l]) => <th key={l} className={`${th} text-right`}>{l}</th>)}
             </tr>
           </thead>
           <tbody>
             {rows.map(({ p, v }) => (
               <tr key={p.key || p}>
-                {mode === 'week' ? <><td className={`${td} text-center`}>{p.label}</td><td className={`${td} whitespace-nowrap text-center`}>{ddmmyy(p.start)} to {ddmmyy(p.end)}</td></>
+                {mode === 'week' ? <><td className={`${td} whitespace-nowrap text-center`}>{p.label}</td><td className={`${td} whitespace-nowrap text-center`}>{ddmmyy(p.start)} to {ddmmyy(p.end)}</td></>
                   : <><td className={`${td} text-center`}>{+p.slice(5, 7)}</td><td className={`${td} text-center`}>{mLabel(p)}</td></>}
                 {cols.map(([m]) => {
                   const a = v[m] || 0;
                   const st = heatActual ? greenHeat(a, max[m]) : a >= planOf(m) && a > 0 ? { background: '#34a853', color: '#fff' } : a > 0 ? { background: '#b7e1c1' } : {};
                   return <Fragment key={m}><td className={`${td} text-right`} style={{ background: PLAN }}>{planOf(m)}</td><td className={`${td} text-right`} style={st}>{a}</td></Fragment>;
                 })}
-                {extraPct && <td className={`${td} text-right`} style={{ background: ratio(v.interview || 0, v.outward || 0) < 0 ? '#fde4ec' : undefined }}>{pct(ratio(v.interview || 0, v.outward || 0))}</td>}
+                {pcts.map(([a, b, l]) => <td key={l} className={`${td} text-right`}>{pct(ratio(v[a] || 0, v[b] || 0))}</td>)}
               </tr>
             ))}
           </tbody>
@@ -219,7 +215,7 @@ function PlanTable({ title, mode, cols, evs, range, by, targets, extraPct, heatA
             <tr className="font-bold">
               <td className={`${th} border-0`} /><td className={`${th} border-0 text-center`}>Grand total</td>
               {cols.map(([m]) => <Fragment key={m}><td className={`${th} border-0 text-right`}>{n0(planOf(m) * (rows.length ? 1 : 0))}</td><td className={`${th} border-0 text-right`}>{n0(tot(m))}</td></Fragment>)}
-              {extraPct && <td className={`${th} border-0 text-right`}>{pct(ratio(tot('interview'), tot('outward')))}</td>}
+              {pcts.map(([a, b, l]) => <td key={l} className={`${th} border-0 text-right`}>{pct(ratio(tot(a), tot(b)))}</td>)}
             </tr>
           </tfoot>
         </table>
@@ -337,6 +333,8 @@ function Funnel({ k, names }) {
   );
 }
 
+const PCT_ACTUAL = [['interview', 'outward', 'Interview / Outward %'], ['selection', 'outward', 'Selection / Outward %'], ['selection', 'interview', 'Selection / Interview %']];
+const PCT_PLANNED = PCT_ACTUAL.slice(0, 2);
 const OUT_COLS = [['outward', 'Planned Outward', 'No. of Outward'], ['interview', 'Planned Interview', 'No. of Interview'], ['selection', 'Planned Selection', 'No. Selection'], ['retained', 'Planned Retaintion', 'No. Retained']];
 function OutwardPlan({ data, desigs, by }) {
   const [f, setF] = useFilters(data.today);
@@ -347,8 +345,8 @@ function OutwardPlan({ data, desigs, by }) {
     <Canvas filters={<><FilterBox label="DESIGNATION" value={f.designation} options={desigs} onChange={(v) => setF({ ...f, designation: v })} /><DateRange value={r} today={data.today} onChange={(v) => setF({ ...f, range: v })} /></>}>
       <Kpis items={[['Inward No.', data.requirements.filter((x) => (!f.designation || x.designation === f.designation) && inRange(x.d, r)).length], ['No. of Outward', count(ev, 'outward', r, by)], ['No. of Screening', count(ev, 'screening', r, by)], ['No. of Interview', count(ev, 'interview', r, by)], ['No. Selection', count(ev, 'selection', r, by)], ['No. Retained', count(ev, 'retained', r, by)]]} />
       <div className="h-6" />
-      <PlanTable today={data.today} title={`Outward - 5*3 REPORT (${tag})`} mode="week" cols={OUT_COLS} evs={ev} range={r} by={by} targets={data.targets.week} />
-      <PlanTable today={data.today} title={`Outward - 5*4 REPORT (${tag})`} mode="month" cols={OUT_COLS} evs={ev} range={r} by={by} targets={data.targets.month} extraPct heatActual={by === 'p'} />
+      <PlanTable today={data.today} title={`Outward - 5*3 REPORT (${tag})`} mode="week" cols={OUT_COLS} evs={ev} range={r} by={by} targets={data.targets.week} pcts={by === 'd' ? PCT_ACTUAL : PCT_PLANNED} />
+      <PlanTable today={data.today} title={`Outward - 5*4 REPORT (${tag})`} mode="month" cols={OUT_COLS} evs={ev} range={r} by={by} targets={data.targets.month} pcts={by === 'd' ? PCT_ACTUAL : PCT_PLANNED} heatActual={by === 'p'} />
     </Canvas>
   );
 }
@@ -380,6 +378,7 @@ function OutwardCandidates({ data, desigs }) {
   );
 }
 
+const PCT_ONB = [['training', 'hr', 'Training / Orientation %']];
 const ONB_COLS = [['selection', 'Planned Selection', 'No. Selection'], ['hr', 'Planned HR Orientation', 'No. HR Orientation'], ['training', 'Planned No. Training', 'No. Training'],
   ['accessories', 'Plnned Accessories Provided', 'No. Accessories Provided'], ['mis', 'Planned MIS Scoring', 'No. MIS Scoring'], ['retained', 'Planned Retained', 'No. Retained']];
 function OnboardPlan({ data, desigs }) {
@@ -388,10 +387,10 @@ function OnboardPlan({ data, desigs }) {
   const r = f.range; const ev = dk.events;
   return (
     <Canvas filters={<><FilterBox label="DESIGNATION" value={f.designation} options={desigs} onChange={(v) => setF({ ...f, designation: v })} /><DateRange value={r} today={data.today} onChange={(v) => setF({ ...f, range: v })} /></>}>
-      <Kpis items={[['No. Selection', count(ev, 'selection', r)], ['No. HR Orientation', count(ev, 'hr', r)], ['No. Accessories Provided', count(ev, 'accessories', r)], ['No. MIS Scoring', count(ev, 'mis', r)], ['No. Retained', count(ev, 'retained', r)]]} />
+      <Kpis items={[['No. Selection', count(ev, 'selection', r)], ['No. HR Orientation', count(ev, 'hr', r)], ['No. Training', count(ev, 'training', r)], ['No. Accessories Provided', count(ev, 'accessories', r)], ['No. MIS Scoring', count(ev, 'mis', r)], ['No. Retained', count(ev, 'retained', r)]]} />
       <div className="h-6" />
-      <PlanTable today={data.today} title="Onboarding - 5*3 REPORT (ACTUAL DATE)" mode="week" cols={ONB_COLS} evs={ev} range={r} by="d" targets={data.targets.onboard_week} />
-      <PlanTable today={data.today} title="Onboarding - 5*4 REPORT (ACTUAL DATE)" mode="month" cols={ONB_COLS} evs={ev} range={r} by="d" targets={data.targets.onboard_month} />
+      <PlanTable today={data.today} title="Onboarding - 5*3 REPORT (ACTUAL DATE)" mode="week" cols={ONB_COLS} evs={ev} range={r} by="d" targets={data.targets.onboard_week} pcts={PCT_ONB} />
+      <PlanTable today={data.today} title="Onboarding - 5*4 REPORT (ACTUAL DATE)" mode="month" cols={ONB_COLS} evs={ev} range={r} by="d" targets={data.targets.onboard_month} pcts={PCT_ONB} />
     </Canvas>
   );
 }
@@ -402,18 +401,20 @@ function OnboardCandidates({ data, desigs }) {
   let r = f.range;
   if (f.month) r = { from: `${f.month}-01`, to: `${f.month}-31` };
   const ev = dk.events;
-  const months = monthsIn({ from: '', to: data.today }, ev.filter((e) => e.t === 'hr'), 'd').map((m) => ({ value: m, label: mLabel(m, '.') }));
+  const months = monthsIn({ from: '', to: data.today }, ev.filter((e) => ['hr', 'joined'].includes(e.t)), 'd').map((m) => ({ value: m, label: mLabel(m, '.') }));
   return (
     <Canvas filters={<>
       <FilterBox label="MONTH" value={f.month} options={months} onChange={(v) => setF({ ...f, month: v })} />
       <FilterBox label="DESIGNATION" value={f.designation} options={desigs} onChange={(v) => setF({ ...f, designation: v })} />
       <DateRange value={f.range} today={data.today} onChange={(v) => setF({ ...f, range: v, month: '' })} />
     </>}>
-      <div className="mx-auto max-w-[760px]"><Kpis items={[['No. HR Orientation', count(ev, 'hr', r)], ['No. Training', count(ev, 'training', r)], ['No. Accessories Provided', count(ev, 'accessories', r)], ['No. Retained', count(ev, 'retained', r)]]} /></div>
-      <div className="grid gap-6 md:grid-cols-2">
-        <NameList title="HR ORIENTATION – JOINED (Actual Date)" head="Joined - Candidates" rows={namesOf(ev, 'hr', r)} />
+      <Kpis items={[['No. Joined', count(ev, 'joined', r)], ['No. HR Orientation', count(ev, 'hr', r)], ['No. Training', count(ev, 'training', r)], ['No. Accessories Provided', count(ev, 'accessories', r)], ['No. MIS Scoring', count(ev, 'mis', r)], ['No. Retained', count(ev, 'retained', r)]]} />
+      <div className="grid gap-x-6 gap-y-8 md:grid-cols-2">
+        <NameList title="HR ORIENTATION – JOINED (Actual Date)" head="Joined - Candidates" rows={namesOf(ev, 'joined', r)} />
+        <NameList title="ORIENTATION - CANDIDATES (ACTUAL DATE)" head="Orientation - Candidates" rows={namesOf(ev, 'hr', r)} />
         <NameList title="TRAINING DONE (Actual Date)" head="Training - Candidates" rows={namesOf(ev, 'training', r)} />
         <NameList title="ACCESSORIES PROVIDED (Actual Date)" head="Accessories - Candidates" rows={namesOf(ev, 'accessories', r)} />
+        <NameList title="MIS - CANDIDATES (ACTUAL DATE)" head="MIS - Candidates" rows={namesOf(ev, 'mis', r)} />
         <NameList title="RETAINED – 90 DAYS (Actual Date)" head="Retained - Candidates" rows={namesOf(ev, 'retained', r)} />
       </div>
     </Canvas>
@@ -433,12 +434,18 @@ function WeeklyPortal({ data }) {
     if (!METRICS.some(([m]) => m === e.t) || !e.d) continue;
     const w = isoWeek(e.d).key; ((g[w] ||= {})[e.t] ||= {})[e.source] = (g[w][e.t][e.source] || 0) + 1;
   }
-  const weeks = Object.keys(g).sort().reverse();
+  // every week from the first activity up to the current week + the upcoming week (rolls forward automatically)
+  const first = ev.reduce((m, e) => (e.d && METRICS.some(([x]) => x === e.t) && e.d < m ? e.d : m), data.today);
+  const next = ymd(new Date(new Date(`${data.today}T00:00:00Z`).getTime() + 7 * 864e5));
+  const wk = weeksIn({ from: first, to: next }, [], 'd');
+  const weeks = wk.map((w) => w.key);
+  const info = Object.fromEntries(wk.map((w) => [w.key, w]));
+  const cur = isoWeek(data.today).key;
   const label = (k) => `WEEK-${+k.slice(5)}`;
-  const rows = weeks.filter((w) => !f.week || w === f.week).flatMap((w) => METRICS.filter(([m]) => !f.metric || m === f.metric).map(([m, l]) => ({ w, m, l, v: g[w][m] || {} })));
+  const rows = weeks.filter((w) => !f.week || w === f.week).flatMap((w) => METRICS.filter(([m]) => !f.metric || m === f.metric).map(([m, l]) => ({ w, m, l, v: g[w]?.[m] || {} })));
   return (
     <Canvas filters={<>
-      <FilterBox tone="orange" label="WEEK" value={f.week} options={weeks.slice(0, 60).map((w) => ({ value: w, label: label(w) }))} onChange={(v) => setF({ ...f, week: v })} />
+      <FilterBox tone="orange" label="WEEK" value={f.week} options={weeks.map((w) => ({ value: w, label: `${label(w)}${w === cur ? ' (current)' : w > cur ? ' (upcoming)' : ''}` }))} onChange={(v) => setF({ ...f, week: v })} />
       <FilterBox tone="orange" label="METRIC" value={f.metric} options={METRICS.map(([value, label]) => ({ value, label }))} onChange={(v) => setF({ ...f, metric: v })} />
     </>}>
       <div className="h-6" />
@@ -447,7 +454,7 @@ function WeeklyPortal({ data }) {
         <table className="w-full border-collapse">
           <thead className="sticky top-0 bg-[#ff8f00]"><tr><th className={th}>WEEK</th><th className={`${th} text-left`}>METRIC</th>{sources.map((s) => <th key={s} className={`${th} text-left`}>{s}</th>)}</tr></thead>
           <tbody>{rows.map((x) => (
-            <tr key={x.w + x.m}><td className={`${td} border-black/40 text-center`}>{label(x.w)}</td><td className={`${td} border-black/40 w-24`}>{x.l}</td>{sources.map((s) => <td key={s} className={`${td} border-black/40`}>{x.v[s] || 0}</td>)}</tr>
+            <tr key={x.w + x.m} style={x.w === cur ? { background: '#fff3e0' } : x.w > cur ? { background: '#f5f5f5', color: '#777' } : undefined}><td className={`${td} border-black/40 whitespace-nowrap text-center`} title={`${ddmmyy(info[x.w].start)} to ${ddmmyy(info[x.w].end)}`}>{label(x.w)}{x.w === cur ? ' ●' : ''}</td><td className={`${td} border-black/40 whitespace-nowrap`}>{x.l}</td>{sources.map((s) => <td key={s} className={`${td} border-black/40`}>{x.v[s] || 0}</td>)}</tr>
           ))}</tbody>
         </table>
       </div>

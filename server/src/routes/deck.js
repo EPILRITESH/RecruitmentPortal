@@ -19,6 +19,7 @@ const STEP_EVENTS = [
   ['screening', 'S04', "result='Accepted'"],
   ['interview', 'S07', "result='Came'"],
   ['selection', 'S08', "result='Selected'"],
+  ['selection', 'S09', "result='Selected'"], // hold → later selected
   ['hr', 'S16', "result='Joined'"],
   ['training', 'S17', "1=1"],
   ['accessories', 'S18', "1=1"],
@@ -29,19 +30,22 @@ const STEP_EVENTS = [
 
 r.get('/deck', async (req, res) => {
   const cand = await all(`SELECT c.id, c.name, c.source, c.created_at, r.designation, r.company,
-      (SELECT planned_at FROM step_instances WHERE entity_type='candidate' AND entity_id=c.id AND step_code='S04') AS p
+      (SELECT actual_at FROM step_instances WHERE entity_type='candidate' AND entity_id=c.id AND step_code='S04' AND state='done') AS screened
     FROM candidates c LEFT JOIN requirements r ON r.id=c.requirement_id`);
-  const onb = await all('SELECT id, candidate_id, agency_payment FROM onboardings');
+  const onb = await all('SELECT id, candidate_id, agency_payment, joining_date FROM onboardings');
   const onbCand = Object.fromEntries(onb.map((o) => [o.id, o]));
   const C = Object.fromEntries(cand.map((c) => [c.id, c]));
   const ev = [];
   const push = (t, c, d, p, extra = {}) => c && ev.push({ t, c: c.id, d: d?.slice(0, 10) || null, p: p?.slice(0, 10) || null, ...extra });
-  for (const c of cand) push('outward', c, c.created_at, c.p || c.created_at);
+  // Outward: actual = screening (Step 4) done date, planned = date the candidate was added (sheet date)
+  for (const c of cand) push('outward', c, c.screened, c.created_at);
   for (const [t, code, cond] of STEP_EVENTS) {
     const rows = await all(`SELECT entity_type, entity_id, planned_at, actual_at, result FROM step_instances WHERE step_code=? AND state='done' AND ${cond}`, code);
     for (const x of rows) {
       const c = x.entity_type === 'candidate' ? C[x.entity_id] : C[onbCand[x.entity_id]?.candidate_id];
       push(t, c, x.actual_at, x.planned_at, t === 'agency' ? { amt: onbCand[x.entity_id]?.agency_payment || 0 } : {});
+      // Joined = HR orientation "Joined", dated by the joining date
+      if (t === 'hr') push('joined', c, onbCand[x.entity_id]?.joining_date || x.actual_at, null);
     }
   }
   const candidates = cand.map((c) => ({ id: c.id, name: c.name, source: c.source, designation: c.designation || '', company: c.company || '' }));
