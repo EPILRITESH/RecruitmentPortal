@@ -19,6 +19,7 @@ import publicRoutes from './routes/public.js';
 import paymentRoutes from './routes/payments.js';
 import deckRoutes from './routes/deck.js';
 import interviewFormRoutes from './routes/interviewForms.js';
+import backupRoutes from './routes/backup.js';
 
 const SEED_VERSION = '9';
 let ready = null;
@@ -79,6 +80,7 @@ export function createApp() {
   app.get('/api/health', (req, res) => res.json({ ok: true }));
 
   app.use('/api/public', publicRoutes);
+  app.use('/api', backupRoutes); // own key check (Google Sheet backup), before the login-protected routes
   app.get('/api/files/:name', requireAuth, async (req, res) => {
     const f = await readUpload(req.params.name);
     if (!f) return res.status(404).json({ error: 'File not found' });
