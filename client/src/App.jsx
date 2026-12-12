@@ -15,6 +15,7 @@ import OnboardingDetail from './pages/OnboardingDetail';
 import AIAgents from './pages/AIAgents';
 import Settings from './pages/Settings';
 import PortalPayments from './pages/PortalPayments';
+import InterviewForms from './pages/InterviewForms';
 import ProcessGuide from './pages/ProcessGuide';
 import Apply from './public/Apply';
 import Feedback from './public/Feedback';
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/onboarding/:id" element={<OnboardingDetail />} />
           <Route path="/portal-payments" element={<PortalPayments />} />
+          <Route path="/interview-forms" element={<InterviewForms />} />
           <Route path="/ai" element={<AIAgents />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/guide" element={<ProcessGuide />} />
