@@ -44,13 +44,14 @@ export default function Requirements() {
           <div className="border-b border-slate-100 px-3 py-2"><StepLegend /></div>
           <table className="w-full">
             <thead><tr>
-              <th className="th">ID</th><th className="th">Position</th><th className="th">Requested by</th><th className="th">Salary</th>
+              <th className="th">ID</th><th className="th">Inward entry date</th><th className="th">Position</th><th className="th">Requested by</th><th className="th">Salary</th>
               <th className="th">Steps (1–3)</th><th className="th text-right">Candidates</th><th className="th text-right">Filled</th><th className="th">Status</th>
             </tr></thead>
             <tbody>
               {data.map((r) => (
                 <tr key={r.id} className="cursor-pointer hover:bg-slate-50" onClick={() => nav(`/requirements/${r.id}`)}>
-                  <td className="td"><Link to={`/requirements/${r.id}`} className="link">{r.code}</Link><div className="text-xs text-slate-400">{fmtDate(r.request_date, false)}</div></td>
+                  <td className="td"><Link to={`/requirements/${r.id}`} className="link">{r.code}</Link></td>
+                  <td className="td whitespace-nowrap text-sm text-slate-600">{fmtDate(r.request_date, false)}</td>
                   <td className="td"><div className="font-medium text-slate-800">{r.designation}</div><div className="text-xs text-slate-500">{r.company}</div></td>
                   <td className="td text-sm">{r.requirement_by}</td>
                   <td className="td whitespace-nowrap text-sm">{r.salary_range || '—'}</td>

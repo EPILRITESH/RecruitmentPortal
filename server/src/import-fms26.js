@@ -108,8 +108,8 @@ async function main() {
   await tx(async () => {
     if (reset) {
       // JDs are portal master data (not in the sheet) – kept
-      for (const t of ['step_instances', 'activity', 'messages', 'onboardings', 'candidates', 'job_posts', 'requirements', 'portal_payments', 'ai_runs']) await run(`DELETE FROM ${t}`);
-      await run(`DELETE FROM sqlite_sequence WHERE name IN ('step_instances','activity','messages','onboardings','candidates','job_posts','requirements','portal_payments','ai_runs')`);
+      for (const t of ['step_instances', 'activity', 'messages', 'onboardings', 'candidates', 'job_posts', 'requirements', 'portal_payments', 'placement_payments', 'ai_runs']) await run(`DELETE FROM ${t}`);
+      await run(`DELETE FROM sqlite_sequence WHERE name IN ('step_instances','activity','messages','onboardings','candidates','job_posts','requirements','portal_payments','placement_payments','ai_runs')`);
     }
 
     const steps = Object.fromEntries((await getSteps()).map((x) => [x.code, x]));
@@ -353,6 +353,22 @@ async function main() {
       }
     }
     console.log(`Portal payments: ${nPay}`);
+
+    // Placement Payment tab: Post Name | Platform | Candidate Name | Posted Date | Closed Date | Payment | Invoice
+    const plp = sheet('Placement Payment');
+    let nPlp = 0;
+    if (plp) {
+      for (const c of rowsOf(plp, 2)) {
+        const post = s(c(0)); const platform = up(c(1));
+        if (!post || !platform) continue;
+        const amount = num(c(5));
+        await run('INSERT INTO placement_payments(post_name, platform, candidate_name, posted_date, closed_date, amount, invoice, created_at) VALUES(?,?,?,?,?,?,?,?)',
+          post.replace(/\s+/g, ' '), platform, (s(c(2)) || '').replace(/\s+/g, ' ') || null, (d(c(3)) || '').slice(0, 10) || null, (d(c(4)) || '').slice(0, 10) || null,
+          amount, s(c(6)), d(c(4)) || d(c(3)) || now());
+        nPlp++;
+      }
+    }
+    console.log(`Placement payments: ${nPlp}`);
 
     // ================= HOLIDAYS =================
     const hol = sheet('Holidays');

@@ -44,7 +44,8 @@ export default function App() {
           <Route path="/candidates/:id" element={<CandidateDetail />} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/onboarding/:id" element={<OnboardingDetail />} />
-          <Route path="/portal-payments" element={<PortalPayments />} />
+          <Route path="/portal-payments" element={<PortalPayments key="portal" />} />
+          <Route path="/placement-payments" element={<PortalPayments key="placement" kind="placement" />} />
           <Route path="/interview-forms" element={<InterviewForms />} />
           <Route path="/ai" element={<AIAgents />} />
           <Route path="/settings" element={<Settings />} />

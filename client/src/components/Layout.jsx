@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, ListChecks, ClipboardList, Siren, Users, UserCheck, Bot, Settings, BookOpen, LogOut, Menu, X, Wallet, FileSpreadsheet,
+  LayoutDashboard, ListChecks, ClipboardList, Siren, Users, UserCheck, Bot, Settings, BookOpen, LogOut, Menu, X, Wallet, FileSpreadsheet, HandCoins,
 } from 'lucide-react';
 import { api, auth, ROLE_LABEL } from '../api';
 
@@ -15,6 +15,7 @@ const NAV = [
   { to: '/interview-forms', label: 'Interview Forms', icon: FileSpreadsheet },
   { to: '/onboarding', label: 'Onboarding', icon: UserCheck },
   { to: '/portal-payments', label: 'Portal Payment', icon: Wallet },
+  { to: '/placement-payments', label: 'Placement Payment', icon: HandCoins },
   { section: 'Intelligence' },
   { to: '/ai', label: 'AI Agents', icon: Bot },
   { section: 'Help' },

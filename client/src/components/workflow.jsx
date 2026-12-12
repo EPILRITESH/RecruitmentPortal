@@ -82,7 +82,6 @@ export function StepTracker({ steps, onAction }) {
               <tr key={s.code} className={`align-top ${open ? 'bg-amber-50/40' : ''}`}>
                 <td className="border-b border-slate-100 px-2 py-2">
                   <div className={dim ? 'text-slate-400' : 'font-medium text-slate-800'}><span className="mr-1 text-xs font-semibold text-slate-400">{s.no}.</span>{s.name}</div>
-                  {i?.remark && <div className="mt-1 rounded bg-slate-50 px-2 py-0.5 text-xs text-slate-600">{i.remark}</div>}
                   {open && onAction && (
                     <Button className="mt-1.5" size="sm" variant={status === 'late' ? 'danger' : 'primary'} onClick={() => onAction({ ...i, step_name: s.name, short_name: s.short_name, options: s.options, fields: s.fields, step_code: s.code })}>
                       {status === 'late' ? 'Overdue – update now' : 'Update this step'}
@@ -106,10 +105,9 @@ export function StepTracker({ steps, onAction }) {
   );
 }
 
-/** Complete a pending step: pick a result, fill extra fields, add a remark */
+/** Complete a pending step: pick a result and fill the step's extra fields */
 export function TaskModal({ task, onClose, onDone, extra }) {
   const [result, setResult] = useState('');
-  const [remark, setRemark] = useState('');
   const [data, setData] = useState({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -119,7 +117,7 @@ export function TaskModal({ task, onClose, onDone, extra }) {
     if (!result) return setError('Choose a result');
     setSaving(true); setError(null);
     try {
-      await api(`/tasks/${task.id}/complete`, { method: 'POST', body: { result, remark, data } });
+      await api(`/tasks/${task.id}/complete`, { method: 'POST', body: { result, data } });
       toast(`${task.short_name || task.step_name}: ${result}`);
       onDone?.();
       onClose();
@@ -157,9 +155,6 @@ export function TaskModal({ task, onClose, onDone, extra }) {
           ))}
         </div>
       )}
-      <Field label="Remark (optional)">
-        <textarea className="input" rows={2} value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="Any note for the team…" />
-      </Field>
       <div className="mt-3"><ErrorBox error={error} /></div>
       <p className="mt-3 text-xs text-slate-400">{'Saving stamps the actual time, calculates delay and creates the next step automatically.'}</p>
     </Modal>

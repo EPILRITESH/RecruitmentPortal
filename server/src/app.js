@@ -20,7 +20,7 @@ import paymentRoutes from './routes/payments.js';
 import deckRoutes from './routes/deck.js';
 import interviewFormRoutes from './routes/interviewForms.js';
 
-const SEED_VERSION = '8';
+const SEED_VERSION = '9';
 let ready = null;
 /** Seeding / upgrades (steps, templates, platforms, automations, default users). Runs once per process/isolate. */
 export function ensureReady() {

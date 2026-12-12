@@ -85,14 +85,15 @@ export default function Candidates() {
         <div className="card overflow-x-auto">
           <div className="border-b border-slate-100 px-3 py-2"><StepLegend /></div>
           <table className="w-full">
-            <thead><tr><th className="th w-8"><input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={picked.length > 0 && picked.length === rows.length} onChange={(e) => setPicked(e.target.checked ? rows.map((c) => c.id) : [])} /></th><th className="th">ID</th><th className="th">Candidate</th><th className="th">Position</th><th className="th">Source</th><th className="th">Steps (4–14)</th><th className="th">Next due</th><th className="th text-right">AI score</th><th className="th">Status</th></tr></thead>
+            <thead><tr><th className="th w-8"><input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={picked.length > 0 && picked.length === rows.length} onChange={(e) => setPicked(e.target.checked ? rows.map((c) => c.id) : [])} /></th><th className="th">ID</th><th className="th">Outward entry date</th><th className="th">Candidate</th><th className="th">Position</th><th className="th">Source</th><th className="th">Steps (4–14)</th><th className="th">Next due</th><th className="th text-right">AI score</th><th className="th">Status</th></tr></thead>
             <tbody>
               {rows.map((c) => {
                 const late = c.next_due && new Date(c.next_due.replace(' ', 'T')) < new Date();
                 return (
                   <tr key={c.id} className={`cursor-pointer hover:bg-slate-50 ${picked.includes(c.id) ? 'bg-indigo-50/40' : ''}`} onClick={() => nav(`/candidates/${c.id}`)}>
                     <td className="td" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={picked.includes(c.id)} onChange={() => setPicked((x) => (x.includes(c.id) ? x.filter((i) => i !== c.id) : [...x, c.id]))} /></td>
-                    <td className="td"><Link className="link" to={`/candidates/${c.id}`}>{c.code}</Link><div className="text-xs text-slate-400">{fmtDate(c.created_at, false)}</div></td>
+                    <td className="td"><Link className="link" to={`/candidates/${c.id}`}>{c.code}</Link></td>
+                    <td className="td whitespace-nowrap text-sm text-slate-600">{fmtDate(c.created_at)}</td>
                     <td className="td"><div className="font-medium text-slate-800">{c.name}</div><div className="text-xs text-slate-500">{c.mobile}</div></td>
                     <td className="td"><div className="text-sm">{c.designation || '—'}</div><div className="text-xs text-slate-500">{c.company} {c.req_code && `· ${c.req_code}`}</div></td>
                     <td className="td text-xs">{c.source}</td>

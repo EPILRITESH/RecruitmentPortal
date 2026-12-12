@@ -29,7 +29,7 @@ const STEP_EVENTS = [
 ];
 
 r.get('/deck', async (req, res) => {
-  const cand = await all(`SELECT c.id, c.name, c.source, c.created_at, r.designation, r.company,
+  const cand = await all(`SELECT c.id, c.name, c.mobile, c.requirement_id, c.source, c.created_at, r.designation, r.company,
       (SELECT actual_at FROM step_instances WHERE entity_type='candidate' AND entity_id=c.id AND step_code='S04' AND state='done') AS screened
     FROM candidates c LEFT JOIN requirements r ON r.id=c.requirement_id`);
   const onb = await all('SELECT id, candidate_id, agency_payment, joining_date FROM onboardings');
@@ -48,11 +48,26 @@ r.get('/deck', async (req, res) => {
       if (t === 'hr') push('joined', c, onbCand[x.entity_id]?.joining_date || x.actual_at, null);
     }
   }
+  // Duplicates: the same person entered more than once for the same requirement (same mobile, else same name)
+  // is counted once per metric – the first dated entry wins. Records themselves are not touched.
+  const pk = Object.fromEntries(cand.map((c) => {
+    const m = String(c.mobile || '').replace(/\D/g, '').slice(-10);
+    return [c.id, `${m.length === 10 ? m : String(c.name || '').trim().toLowerCase().replace(/\s+/g, ' ')}|${c.requirement_id || 0}`];
+  }));
+  const firstOf = new Map();
+  for (const e of ev) {
+    const k = `${e.t}|${pk[e.c]}`;
+    const cur = firstOf.get(k);
+    const better = !cur || (e.d && (!cur.d || e.d < cur.d)) || (!e.d && !cur.d && (e.p || '') < (cur.p || ''));
+    if (better) firstOf.set(k, e);
+  }
+  const events = [...firstOf.values()];
+  const duplicates = ev.length - events.length;
   const candidates = cand.map((c) => ({ id: c.id, name: c.name, source: c.source, designation: c.designation || '', company: c.company || '' }));
   const requirements = await all(`SELECT id, code, company, designation, status, substr(COALESCE(request_date, created_at),1,10) AS d FROM requirements`);
   const portal = await all(`SELECT platform, posted_date AS d, amount FROM portal_payments`);
   const targets = { ...DEFAULT_TARGETS, ...JSON.parse((await setting('deck_targets', '')) || '{}') };
-  res.json({ events: ev, candidates, requirements, portal, targets, today: new Date().toISOString().slice(0, 10) });
+  res.json({ events, duplicates, candidates, requirements, portal, targets, today: new Date().toISOString().slice(0, 10) });
 });
 
 r.put('/deck/targets', requireRole(), async (req, res) => {

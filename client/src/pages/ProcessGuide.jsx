@@ -26,7 +26,7 @@ const MENU = [
 const HOWTO = [
   ['Create / update a JD', 'Inward → JD Library → Create JD → 1) select company 2) select profile. If that company already has a JD for the profile it opens for editing (Update JD). Otherwise paste or write it, use “Create with AI”, or copy another company’s JD. A new requirement for the same company + profile picks the JD up automatically.'],
   ['Record job posting', 'Post the job on the platform yourself. Then open the requirement → Job posting → tick the platform(s) → Save. The portal stores platform, date and who posted it (Posting history + Activity) and completes Step 2. Nothing is posted from the portal. Ticked by mistake? Click ✕.'],
-  ['Update a step', 'From Looker, Rescue Board, the Step sheet (click an “In Progress” status) or the record’s page (“Update this step”). Pick the result, add a remark, Save. The actual time is stamped and the next step is planned automatically.'],
+  ['Update a step', 'From Looker, Rescue Board, the Step sheet (click an “In Progress” status) or the record’s page (“Update this step”). Pick the result, fill the step’s fields (if any), Save. The actual time is stamped and the next step is planned automatically.'],
   ['Hold case', 'Step 8 = Hold → Step 9 (ask Ritesh Sir). “Still on Hold” re-plans Step 9; “Selected” → Step 10 (2nd interview) → Step 11.'],
   ['Joining date', 'Step 13 “Joining date fixed” needs the date. It creates the Onboarding record; Steps 15, 22–26 are planned from the joining date.'],
 ];

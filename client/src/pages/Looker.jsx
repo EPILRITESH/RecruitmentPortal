@@ -9,7 +9,7 @@ import { TaskModal } from '../components/workflow';
 import MessageModal from '../components/MessageModal';
 
 // Looker-style task board (replaces the old Looker Studio report): one table per FMS, every row has "Click here" to update.
-const iso = (d) => d.toISOString().slice(0, 10);
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const recordLink = (t) => (t.entity_type === 'requirement' ? `/requirements/${t.entity_id}` : t.entity_type === 'candidate' ? `/candidates/${t.entity_id}` : `/onboarding/${t.entity_id}`);
 const TEMPLATE_FOR = { S05: 'interest', S06: 'apply_form', S07: 'interview', S12: 'selection', S20: 'feedback' };
 
@@ -95,7 +95,11 @@ export default function Looker() {
     const p = new URLSearchParams({ scope, when: 'all' });
     const today = new Date();
     if (range === 'today') p.set('to', iso(today));
-    if (range === 'week') { const e = new Date(today); e.setDate(e.getDate() + 7); p.set('to', iso(e)); }
+    // weeks run Monday → Sunday
+    const mon = new Date(today); mon.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+    if (range === 'week') p.set('to', iso(addD(mon, 6)));
+    if (range === 'nextweek') { p.set('from', iso(addD(mon, 7))); p.set('to', iso(addD(mon, 13))); }
     if (range === 'custom') { if (custom.from) p.set('from', custom.from); if (custom.to) p.set('to', custom.to); }
     return p.toString();
   }, [scope, range, custom]);
@@ -120,7 +124,7 @@ export default function Looker() {
 
   const dateFilter = (
     <div className="flex flex-wrap items-center gap-2">
-      <YellowSelect value={range} onChange={setRange} placeholder="All pending" options={[{ value: 'today', label: 'Due till today' }, { value: 'week', label: 'Next 7 days' }, { value: 'custom', label: 'Select date range…' }]} />
+      <YellowSelect value={range} onChange={setRange} placeholder="All pending" options={[{ value: 'today', label: 'Due till today' }, { value: 'week', label: 'This week (Mon–Sun)' }, { value: 'nextweek', label: 'Next week (Mon–Sun)' }, { value: 'custom', label: 'Select date range…' }]} />
       {range === 'custom' && <>
         <input type="date" className="input !w-auto !py-1.5" value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
         <input type="date" className="input !w-auto !py-1.5" value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />

@@ -70,7 +70,7 @@ r.post('/requirements', async (req, res) => {
   const jd = b.jd_id ? await get('SELECT * FROM jds WHERE id=? AND active=1', b.jd_id) : await findJD(b.company, b.designation);
   const x = await run(`INSERT INTO requirements(code, request_date, company, designation, department, salary_range, openings, requirement_by, priority, target_date,
                  experience, qualification, skills, location, notes, jd_id, jd_text, jd_status, created_by, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    code, b.request_date || now().slice(0, 10), b.company, b.designation.trim().toUpperCase(), b.department || jd?.department || null, b.salary_range, Number(b.openings) || 1, b.requirement_by,
+    code, now().slice(0, 10), b.company, b.designation.trim().toUpperCase(), b.department || jd?.department || null, b.salary_range, Number(b.openings) || 1, b.requirement_by,
     b.priority || 'Normal', b.target_date, b.experience || jd?.experience || null, b.qualification || jd?.qualification || null, b.skills || jd?.skills || null,
     b.location, b.notes, jd?.id || null, jd?.jd_text || null, jd ? 'Approved' : 'Draft', req.user.id, now());
   const id = Number(x.lastInsertRowid);
@@ -96,7 +96,7 @@ r.get('/requirements/:id', async (req, res) => {
 
 r.put('/requirements/:id', async (req, res) => {
   const b = req.body || {};
-  const cols = ['request_date', 'company', 'designation', 'department', 'salary_range', 'openings', 'requirement_by', 'priority', 'target_date', 'experience', 'qualification', 'skills', 'location', 'notes', 'jd_id', 'jd_text', 'jd_status', 'status'];
+  const cols = ['company', 'designation', 'department', 'salary_range', 'openings', 'requirement_by', 'priority', 'target_date', 'experience', 'qualification', 'skills', 'location', 'notes', 'jd_id', 'jd_text', 'jd_status', 'status'];
   const sets = cols.filter((c) => c in b);
   if (sets.length) await run(`UPDATE requirements SET ${sets.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...sets.map((c) => b[c]), req.params.id);
   if (('company' in b || 'designation' in b) && !('jd_id' in b)) {

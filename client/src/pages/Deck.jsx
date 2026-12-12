@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList, ResponsiveContainer, Tooltip } from 'recharts';
-import { ChevronDown, Settings2 } from 'lucide-react';
+import { ChevronDown, Settings2, LayoutDashboard, Users, UserCheck, Briefcase, HeartHandshake, Wallet, CalendarDays, Copy } from 'lucide-react';
 import { api, auth } from '../api';
 import { useApi, Spinner, Modal, Button, toast } from '../components/ui';
 
@@ -20,6 +20,16 @@ const PAGES = [
   ['8a', '8-A) MONTHWISE RETENTION'],
   ['9', '9) AGENCY PAYMENT SUMMARY'],
 ];
+// side panel: pages grouped by module
+const GROUPS = [
+  { title: 'Summary', icon: LayoutDashboard, color: '#1a73e8', pages: [['1', 'Recruitment summary', 'Actual']] },
+  { title: 'Outward', icon: Users, color: '#e52592', pages: [['2', 'Outward 5×3 / 5×4', 'Actual'], ['3', 'Outward candidates', 'Actual'], ['4', 'Outward 5×3 / 5×4', 'Planned']] },
+  { title: 'Onboarding', icon: UserCheck, color: '#e8710a', pages: [['5', 'Onboard 5×3 / 5×4', 'Actual'], ['6', 'Onboard candidates', 'Actual']] },
+  { title: 'Placement', icon: Briefcase, color: '#12b5cb', pages: [['7a', 'Placement weekly', '5×4'], ['7b', 'Placement agency', '5×4']] },
+  { title: 'Retention', icon: HeartHandshake, color: '#34a853', pages: [['8', 'Retention name wise', ''], ['8a', 'Monthwise retention', '']] },
+  { title: 'Payments', icon: Wallet, color: '#f9ab00', pages: [['9', 'Agency payment summary', '']] },
+];
+const PAGE_NO = { '7a': '7-A', '7b': '7-B', '8a': '8-A' };
 
 const C = { outward: '#1a73e8', screening: '#12b5cb', interview: '#e52592', selection: '#e8710a', retained: '#f9ab00' };
 const PLAN = '#f0739a';
@@ -77,8 +87,36 @@ function FilterBox({ label, value, options, onChange, tone = 'cyan' }) {
     </label>
   );
 }
+// Monday-first month calendar (weeks run Monday → Sunday everywhere in the deck)
+function MiniCal({ month, setMonth, value, onPick }) {
+  const y = +month.slice(0, 4), m = +month.slice(5, 7) - 1;
+  const first = new Date(Date.UTC(y, m, 1));
+  const lead = (first.getUTCDay() + 6) % 7; // Monday = 0
+  const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => ymd(new Date(Date.UTC(y, m, i + 1))))];
+  const shift = (n) => setMonth(ymd(new Date(Date.UTC(y, m + n, 1))).slice(0, 7));
+  const inSel = (d) => value.from && value.to && d >= value.from && d <= value.to;
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between">
+        <button className="rounded px-2 py-0.5 hover:bg-slate-100" onClick={() => shift(-1)}>‹</button>
+        <span className="font-semibold">{MON[m]} {y}</span>
+        <button className="rounded px-2 py-0.5 hover:bg-slate-100" onClick={() => shift(1)}>›</button>
+      </div>
+      <div className="grid grid-cols-7 gap-0.5 text-center">
+        {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => <div key={d} className="py-0.5 text-[10px] font-semibold text-slate-400">{d}</div>)}
+        {cells.map((d, i) => !d ? <div key={`e${i}`} /> : (
+          <button key={d} onClick={() => onPick(d)}
+            className={`rounded py-1 text-[11px] ${d === value.from || d === value.to ? 'bg-[#1a73e8] font-semibold text-white' : inSel(d) ? 'bg-sky-100 text-sky-900' : 'hover:bg-slate-100'}`}>{+d.slice(8)}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
 function DateRange({ value, onChange, today }) {
   const [open, setOpen] = useState(false);
+  const [month, setMonth] = useState((value.from || today).slice(0, 7));
+  const [picking, setPicking] = useState(null);
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
@@ -88,22 +126,29 @@ function DateRange({ value, onChange, today }) {
   const mStart = (y, m) => ymd(new Date(Date.UTC(y, m, 1)));
   const mEnd = (y, m) => ymd(new Date(Date.UTC(y, m + 1, 0)));
   const y = t.getUTCFullYear(), m = t.getUTCMonth();
-  const presets = [['This month', mStart(y, m), mEnd(y, m)], ['Last month', mStart(y, m - 1), mEnd(y, m - 1)], ['This year', `${y}-01-01`, `${y}-12-31`], ['Last 90 days', ymd(new Date(t - 89 * 864e5)), today], ['All dates', '', '']];
+  const wk = isoWeek(today);
+  const addD = (d, n) => ymd(new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 864e5));
+  const presets = [['This week (Mon–Sun)', wk.start, wk.end], ['Last week', addD(wk.start, -7), addD(wk.start, -1)], ['This month', mStart(y, m), mEnd(y, m)],
+    ['Last month', mStart(y, m - 1), mEnd(y, m - 1)], ['This year', `${y}-01-01`, `${y}-12-31`], ['All dates', '', '']];
   const fmt = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const pick = (d) => {
+    if (!picking) { setPicking(d); onChange({ from: d, to: d }); return; }
+    const [a, b] = picking <= d ? [picking, d] : [d, picking];
+    setPicking(null); onChange({ from: a, to: b }); setOpen(false);
+  };
   return (
     <div ref={ref} className="relative min-w-[150px] max-w-[170px] flex-1">
       <button onClick={() => setOpen(!open)} className={`flex h-[26px] w-full items-center justify-between border border-[#444]/40 px-2 text-[9px] text-slate-900 shadow-sm ${TONE.cyan}`}>
         <span className="truncate">{value.from || value.to ? `${value.from ? fmt(value.from) : '…'} - ${value.to ? fmt(value.to) : '…'}` : 'Select date range'}</span><ChevronDown className="h-3 w-3 shrink-0" />
       </button>
       {open && (
-        <div className="absolute right-0 z-30 mt-1 w-64 rounded border border-slate-200 bg-white p-3 text-xs shadow-xl">
-          <div className="mb-2 flex flex-wrap gap-1">{presets.map(([l, f, to]) => (
-            <button key={l} className="rounded border border-slate-200 px-2 py-1 hover:bg-sky-50" onClick={() => { onChange({ from: f, to }); setOpen(false); }}>{l}</button>
+        <div className="absolute right-0 z-30 mt-1 w-72 rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-xl">
+          <div className="mb-3 flex flex-wrap gap-1">{presets.map(([l, f, to]) => (
+            <button key={l} className={`rounded-full border px-2 py-0.5 ${value.from === f && value.to === to ? 'border-[#1a73e8] bg-sky-50 text-[#1a73e8]' : 'border-slate-200 hover:bg-slate-50'}`}
+              onClick={() => { onChange({ from: f, to }); setPicking(null); setOpen(false); }}>{l}</button>
           ))}</div>
-          <div className="grid grid-cols-2 gap-2">
-            <label>From<input type="date" className="input !py-1 text-xs" value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} /></label>
-            <label>To<input type="date" className="input !py-1 text-xs" value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} /></label>
-          </div>
+          <MiniCal month={month} setMonth={setMonth} value={value} onPick={pick} />
+          <div className="mt-2 text-[10px] text-slate-400">{picking ? 'Now pick the end date' : 'Pick a start date, then an end date · weeks run Monday → Sunday'}</div>
         </div>
       )}
     </div>
@@ -654,15 +699,46 @@ export default function Deck() {
     '7a': WeeklyPortal, '7b': AgencyPerf, 8: RetentionNames, '8a': RetentionMonthNames, 9: PaymentSummary }[page];
   return (
     <div className="-mx-4 -my-6 flex min-h-screen flex-col bg-[#eeeeee] sm:-mx-6 lg:flex-row">
-      <aside className="shrink-0 border-b border-slate-200 bg-white lg:w-56 lg:border-b-0 lg:border-r">
-        <div className="px-4 pb-2 pt-4 text-[11px] font-semibold text-slate-600">RECRUITMENT DECK - 2026 (VER-2)</div>
-        <nav className="flex gap-1 overflow-x-auto px-2 pb-2 lg:flex-col lg:overflow-visible">
-          {PAGES.map(([k, l]) => (
-            <button key={k} onClick={() => setParams({ page: k }, { replace: true })}
-              className={`shrink-0 truncate rounded-r-full px-3 py-2 text-left text-[10px] font-medium lg:shrink ${page === k ? 'bg-[#c2dbff] text-[#0b57d0]' : 'text-slate-600 hover:bg-slate-100'}`}>{l}</button>
+      <aside className="shrink-0 border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+        <div className="border-b border-slate-100 px-4 pb-3 pt-4">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Looker deck</div>
+          <div className="mt-0.5 text-sm font-semibold text-slate-800">Recruitment Deck – 2026</div>
+          <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600"><CalendarDays className="h-3 w-3" />Weeks: Mon → Sun</span>
+            {data?.duplicates > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-700" title="Same person entered more than once for the same requirement is counted once"><Copy className="h-3 w-3" />{data.duplicates} duplicates counted once</span>}
+          </div>
+        </div>
+        <nav className="flex gap-3 overflow-x-auto p-3 lg:flex-col lg:gap-4 lg:overflow-visible">
+          {GROUPS.map((g) => (
+            <div key={g.title} className="shrink-0 lg:shrink">
+              <div className="mb-1 flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <g.icon className="h-3.5 w-3.5" style={{ color: g.color }} />{g.title}
+              </div>
+              <div className="flex gap-1 lg:flex-col">
+                {g.pages.map(([k, l, tag]) => {
+                  const on = page === k;
+                  return (
+                    <button key={k} onClick={() => setParams({ page: k }, { replace: true })}
+                      className={`group flex shrink-0 items-center gap-2.5 rounded-lg border px-2 py-1.5 text-left transition lg:shrink ${on ? 'border-transparent bg-[#e8f0fe] shadow-sm' : 'border-transparent hover:border-slate-200 hover:bg-slate-50'}`}>
+                      <span className="flex h-6 min-w-[28px] items-center justify-center rounded-md px-1 text-[10px] font-bold text-white" style={{ background: on ? g.color : '#cbd5e1' }}>{PAGE_NO[k] || k}</span>
+                      <span className="min-w-0">
+                        <span className={`block truncate text-[12px] ${on ? 'font-semibold text-[#0b57d0]' : 'font-medium text-slate-700'}`}>{l}</span>
+                        {tag && <span className="block text-[10px] text-slate-400">{tag === 'Planned' ? 'Planned date' : tag === 'Actual' ? 'Actual date' : tag}</span>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ))}
         </nav>
-        {isAdmin && <button onClick={() => setTargets(true)} className="mx-3 mb-3 hidden items-center gap-1 text-[10px] text-slate-500 hover:text-slate-800 lg:flex"><Settings2 className="h-3 w-3" />Planned targets</button>}
+        {isAdmin && (
+          <div className="hidden border-t border-slate-100 p-3 lg:block">
+            <button onClick={() => setTargets(true)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-medium text-slate-600 hover:bg-slate-50">
+              <Settings2 className="h-3.5 w-3.5" />Planned targets
+            </button>
+          </div>
+        )}
       </aside>
       <main className="min-w-0 flex-1 overflow-x-auto p-3 sm:p-6">
         {!data ? <Spinner /> : <P key={page} data={data} desigs={desigs} />}

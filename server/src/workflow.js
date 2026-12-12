@@ -48,7 +48,7 @@ export const STEP_DEFS = [
     options: [OK('Sent'), { value: 'Not Applicable', label: 'Not Applicable (direct)', color: 'slate' }] },
   { code: 'S13', no: 13, stage: 'outward', name: 'Joining Date', short_name: 'Joining Date', doer_role: 'recruiter', how: 'Portal', tat_days: 2,
     options: [{ value: 'Date Fixed', label: 'Joining date fixed', color: 'green', outcome: 'onboard' }, { value: 'Not Joining', label: 'Not Joining', color: 'red', outcome: 'drop' }],
-    fields: [{ key: 'joining_date', label: 'Joining date', type: 'date', requiredFor: 'Date Fixed' }, { key: 'offered_salary', label: 'Offered salary', type: 'text' }] },
+    fields: [{ key: 'joining_date', label: 'Joining date', type: 'date', requiredFor: 'Date Fixed' }] },
   { code: 'S14', no: 14, stage: 'outward', name: 'PC Verification (Outward)', short_name: 'PC Verify – Outward', doer_role: 'pc', how: 'Portal checklist', tat_days: 1,
     options: [OK('Verified'), { value: 'Issue Found', label: 'Issue Found', color: 'amber' }] },
 

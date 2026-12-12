@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Sparkles, Upload, AlertTriangle } from 'lucide-react';
-import { api } from '../api';
+import { api, fmtDate } from '../api';
 import { Modal, Button, Field, Select, ErrorBox, toast } from './ui';
 
 let mastersCache = null;
@@ -33,7 +33,7 @@ export function RequirementForm({ open, onClose, onSaved, initial }) {
   const save = async () => {
     setBusy(true); setError(null);
     try {
-      const body = { request_date: f.request_date, company: f.company, designation: f.designation, salary_range: f.salary_range, requirement_by: f.requirement_by, priority: f.priority, openings: f.openings };
+      const body = { company: f.company, designation: f.designation, salary_range: f.salary_range, requirement_by: f.requirement_by, priority: f.priority, openings: f.openings };
       const r = initial?.id ? await api(`/requirements/${initial.id}`, { method: 'PUT', body }) : await api('/requirements', { method: 'POST', body });
       toast(initial?.id ? 'Requirement updated' : `Requirement ${r.code} created – Step 1 assigned`);
       onSaved?.(r); onClose();
@@ -44,7 +44,7 @@ export function RequirementForm({ open, onClose, onSaved, initial }) {
     <Modal open={open} onClose={onClose} wide title={initial?.id ? 'Edit requirement' : 'Inward form (Requirement form)'}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>{initial?.id ? 'Save' : 'Submit'}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Date *"><input type="date" className="input" value={f.request_date || ''} onChange={set('request_date')} /></Field>
+        <Field label="Inward entry date"><div className="input bg-slate-50 text-slate-500">{initial?.id ? fmtDate(f.request_date, false) : `${fmtDate(new Date().toISOString().slice(0, 10), false)} (automatic)`}</div></Field>
         <Field label="Company *"><Select value={f.company || ''} onChange={set('company')} placeholder="Select company" options={names('company')} /></Field>
         <Field label="Designation *">
           <input className="input" list="dl-designation" value={f.designation || ''} onChange={set('designation')} placeholder="e.g. ACCOUNTANT" />
@@ -153,6 +153,7 @@ export function CandidateForm({ open, onClose, onSaved, requirementId }) {
         <Field label="Requirement (Inward)">
           <Select value={f.requirement_id} onChange={set('requirement_id')} placeholder="— General pool —" options={reqs.map((r) => ({ value: r.id, label: `${r.code} · ${r.designation} – ${r.company}` }))} />
         </Field>
+        <Field label="Outward entry date"><div className="input bg-slate-50 text-slate-500">{fmtDate(new Date().toISOString(), false)} (automatic)</div></Field>
         <Field label="Name *"><input className="input" value={f.name || ''} onChange={set('name')} /></Field>
         <Field label="Mobile no *"><input className="input" value={f.mobile || ''} onChange={set('mobile')} inputMode="numeric" /></Field>
         {dups.length > 0 && (
