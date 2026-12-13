@@ -1,0 +1,94 @@
+EPIL MASTER PROJECT BUNDLE – READY PROMPTS
+==========================================
+Kaise use karein:
+  1. Neeche se sahi prompt copy karein.
+  2. [BRACKET] wali jagah apni details bharein.
+  3. Claude Code session mein paste karein. Session mein RecruitmentPortal repo attached hona chahiye.
+  4. FMS ki Excel (.xlsx) file bhi saath mein upload karein.
+
+Dhyan rahe: prompt mein password, API key ya backup key KABHI na likhein.
+Claude zaroorat padne par alag se poochhega.
+
+
+----------------------------------------------------------------------
+PROMPT 1 – Google Sheet FMS se naya Cloudflare portal banana
+----------------------------------------------------------------------
+Build a new Cloudflare portal for our "[PROCESS NAME, e.g. Order to Dispatch]" FMS using the
+EPIL Master Project Bundle in master-bundle/ of the RecruitmentPortal repo.
+
+Inputs:
+- The current Google Sheet FMS is attached: [FILE NAME.xlsx]
+- Portal name: [EPIL ...]   Short letter for the logo: [X]
+- Users / roles: [e.g. Sales Coordinator, PPC, Production, QC, Dispatch, Accounts]
+- Drop-down lists (masters): [e.g. Customers, Products, Transporters]
+- Backup email: [email@example.com], daily at 7 PM IST
+- Dashboard numbers management wants to see: [e.g. open orders, dispatched this week, payments pending]
+
+Steps to follow:
+1. First study the existing FMS thoroughly, the same way master-bundle/fms-analysis/ studied the Recruitment FMS:
+   tabs, the ID formula, intake form fields, every step (What / Who / How / TAT), the PLANNED formulas,
+   gates (which status leads where), extra columns filled at a step, tabs that feed other tabs,
+   reports / Looker Studio sources, and mistakes in the sheet. Write it down as
+   master-bundle/fms-analysis/[PROCESS]-FMS-ANALYSIS.md.
+2. Show me the step list (step no, name, doer, TAT, results → what happens) and wait for my OK before building.
+3. Create the project with: npm run new-project -- ../[folder-name] "[Portal name]"
+   and write server/project.config.js from the analysis. Keep the sheet's step numbering and ID numbering (codeStart).
+4. Run the demo locally, click through every step as each role, run lint and build, and send me screenshots.
+5. Deploy to Cloudflare (new Worker + new D1 database "[slug]"). Set JWT_SECRET and ADMIN_PASSWORD as wrangler
+   secrets (ask me for the admin password, never commit it).
+6. Import the current sheet data with POST /api/import/:process, including each record's step history and its
+   current waiting step. Then reconcile counts with the sheet and report any difference.
+7. Set up the daily Google Sheet backup (backup/google-apps-script.gs) and tell me the one-time setup I must do.
+8. Commit and push. Reply to me in Hinglish with the live link, the logins to create, and the known gaps.
+
+
+----------------------------------------------------------------------
+PROMPT 2 – Existing portal mein step add / change karna
+----------------------------------------------------------------------
+In the [PORTAL NAME] portal (repo: [REPO], config: server/project.config.js), change the process "[PROCESS]":
+- Add a step "[STEP NAME]" after Step [N]. Doer: [ROLE]. TAT: [X days / X hours]. How: [instruction].
+  Results: [Result A → next step], [Result B → reject / drop / close / plan again / go to Step N].
+  Fields asked at this step: [e.g. invoice no., date].
+- [Any other change: TAT, doer, result]
+Existing records must keep their history. Test locally with the demo data, deploy, and tell me in Hinglish what changed.
+
+
+----------------------------------------------------------------------
+PROMPT 3 – Sheet data ko portal mein import karna
+----------------------------------------------------------------------
+Import the attached Google Sheet data ([FILE NAME.xlsx], tab "[TAB NAME]") into the [PORTAL NAME] portal,
+process "[PROCESS KEY]". Follow master-bundle/docs/07-migration-playbook.md:
+- Match people by mobile number (last 10 digits). Keep the sheet's IDs.
+- Bring the PLANNED / ACTUAL / STATUS of every step, and the current waiting step.
+- Take a database backup first (npm run db:export).
+- After import, show me counts per status vs the sheet, plus the list of rows that failed and why.
+
+
+----------------------------------------------------------------------
+PROMPT 4 – Daily backup set up karna
+----------------------------------------------------------------------
+Set up the daily Google Sheet backup for the [PORTAL NAME] portal ([PORTAL URL]) as described in
+master-bundle/docs/05-backup-recovery-security.md:
+- Create a Google Sheet "[PORTAL NAME] – Backup" in my Drive.
+- Back up every module except [modules to skip], every day at 7 PM IST.
+- After each backup, email [email@example.com].
+- Give me the Apps Script file with the key filled in (do not commit the key) and the one-time setup steps in Hinglish.
+
+
+----------------------------------------------------------------------
+PROMPT 5 – Bug / naya feature (kisi bhi portal mein)
+----------------------------------------------------------------------
+In the [PORTAL NAME] portal ([PORTAL URL]), [describe the problem or feature; attach a screenshot if possible].
+Expected: [what should happen]. Who uses it: [role].
+Follow the master bundle standards (master-bundle/docs/02-design-standards.md and 06-development-guide.md).
+If the change is useful for every portal, also make it in master-bundle/template.
+Test it, deploy it, commit it, and tell me in Hinglish what you changed.
+
+
+----------------------------------------------------------------------
+PROMPT 6 – Master bundle ko improve karna
+----------------------------------------------------------------------
+Improve the EPIL Master Project Bundle (master-bundle/ in the RecruitmentPortal repo): [what to add, e.g. file upload
+field type, WhatsApp reminder for late steps, monthly 5x4 target report].
+Make it a config option so every project can use it. Update the docs and the example config.
+Test with both the recruitment config and examples/order-to-dispatch.config.js, then commit and push.
