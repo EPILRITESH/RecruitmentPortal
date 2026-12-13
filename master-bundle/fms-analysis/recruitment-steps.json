@@ -1,0 +1,643 @@
+[
+  {
+    "code": "S01",
+    "no": 1,
+    "stage": "inward",
+    "name": "Checklist updated",
+    "doer": "KHUSHI (sheet header) / SANJAY (Steps Directory); portal role recruiter",
+    "how": "Google form (step-update form)",
+    "planned_rule": "Next working day (Mon-Sat, Sunday off, holidays) after the requirement form timestamp, at 18:00: WORKDAY.INTL(INT(A),1,\"0000001\",Holidays)+18/24",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "INWARD FMS!H:K",
+    "sheet_step": "Step 1",
+    "portal_results": [
+      "Done"
+    ],
+    "tat_days_sheet": "Same day",
+    "tat_days_portal": 1
+  },
+  {
+    "code": "S02",
+    "no": 2,
+    "stage": "inward",
+    "name": "Enquiry posted in 6 days (job posting on portals)",
+    "doer": "KHUSHI / SANJAY; recruiter",
+    "how": "Manual posting on job portals, then step-update form",
+    "planned_rule": "TAT (row 5 = 3) working days after Step 1 actual, same clock time: WORKDAY.INTL(I,3,\"0000001\")+time(I). Portal uses 6 days.",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "INWARD FMS!L:O",
+    "sheet_step": "Step 2",
+    "portal_results": [
+      "Posted"
+    ],
+    "tat_days_sheet": 3,
+    "tat_days_portal": 6
+  },
+  {
+    "code": "S03",
+    "no": 3,
+    "stage": "inward",
+    "name": "PC verification (inward)",
+    "doer": "PC1; portal role pc",
+    "how": "Google sheet check by Process Coordinator",
+    "planned_rule": "Office-window rule on Step 2 actual + 1 day: if Step 2 was done 11:00-18:59 then actual+1 calendar day, else next working day",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "INWARD FMS!P:S",
+    "sheet_step": "Step 3",
+    "portal_results": [
+      "Verified",
+      "Issue Found"
+    ],
+    "tat_days_sheet": 1,
+    "tat_days_portal": 1
+  },
+  {
+    "code": "S04",
+    "no": 4,
+    "stage": "outward",
+    "name": "Screening",
+    "doer": "KHUSHI; recruiter",
+    "how": "Manual (resume screening)",
+    "planned_rule": "Same day as the candidate form timestamp at 18:00: WORKDAY.INTL(INT(A),0,\"0000001\",Holidays)+18/24",
+    "results": [
+      "ACCEPTED",
+      "REJECTED"
+    ],
+    "sheet_columns": "OUTWARD FMS!K:N",
+    "sheet_step": "Step 4",
+    "data_status_column": "Data!J",
+    "portal_results": [
+      "Accepted",
+      "Rejected"
+    ],
+    "ends_record_on": [
+      "REJECTED"
+    ],
+    "tat_days_sheet": "Same day",
+    "tat_days_portal": 0
+  },
+  {
+    "code": "S05",
+    "no": 5,
+    "stage": "outward",
+    "name": "Interested or not",
+    "doer": "KHUSHI; recruiter",
+    "how": "Manual call / WhatsApp",
+    "planned_rule": "Only if Step 4 = ACCEPTED; office-window rule on Step 4 actual + 3 days",
+    "results": [
+      "INTERESTED",
+      "NOT INTERESTED"
+    ],
+    "sheet_columns": "OUTWARD FMS!O:R",
+    "sheet_step": "Step 5",
+    "data_status_column": "Data!H",
+    "portal_results": [
+      "Interested",
+      "Not Interested"
+    ],
+    "ends_record_on": [
+      "NOT INTERESTED"
+    ],
+    "tat_days_sheet": 3,
+    "tat_days_portal": 3
+  },
+  {
+    "code": "S06",
+    "no": 6,
+    "stage": "outward",
+    "name": "Fill Google form / resume attached / printout (interview form)",
+    "doer": "KHUSHI; recruiter",
+    "how": "Manual: candidate fills interview Google form (26B)",
+    "planned_rule": "Only if Step 5 = INTERESTED; 4 working days after Step 5 actual, same clock time",
+    "results": [
+      "Form Filled",
+      "Form Not Filled"
+    ],
+    "sheet_columns": "OUTWARD FMS!S:V",
+    "sheet_step": "Step 6",
+    "data_status_column": "Data!K",
+    "portal_results": [
+      "Form Filled",
+      "Not Filled"
+    ],
+    "ends_record_on": [
+      "Form Not Filled"
+    ],
+    "tat_days_sheet": 4,
+    "tat_days_portal": 4
+  },
+  {
+    "code": "S07",
+    "no": 7,
+    "stage": "outward",
+    "name": "If interested, come for interview or not",
+    "doer": "KHUSHI; recruiter",
+    "how": "Manual call / WhatsApp reminder",
+    "planned_rule": "Only if Step 6 = Form Filled; office-window rule on Step 6 actual + 2 days (portal: interview date when known)",
+    "results": [
+      "Done + remark: Come",
+      "Not Come",
+      "Position Close"
+    ],
+    "sheet_columns": "OUTWARD FMS!W:AA",
+    "sheet_step": "Step 7",
+    "data_status_column": "Data!L (Done) + Data!M remark",
+    "portal_results": [
+      "Came",
+      "Rescheduled",
+      "Not Came",
+      "Position Close"
+    ],
+    "ends_record_on": [
+      "Not Come",
+      "Position Close"
+    ],
+    "tat_days_sheet": 2,
+    "tat_days_portal": 2
+  },
+  {
+    "code": "S08",
+    "no": 8,
+    "stage": "outward",
+    "name": "Interview result",
+    "doer": "KHUSHI; recruiter",
+    "how": "Manual (interviewer feedback)",
+    "planned_rule": "Unless Step 7 remark is Not Come / Position Close; office-window rule on Step 7 actual + 10 days",
+    "results": [
+      "SELECTED",
+      "REJECTED",
+      "Hold",
+      "Future Hold"
+    ],
+    "sheet_columns": "OUTWARD FMS!AB:AE (AF remark future hold)",
+    "sheet_step": "Step 8",
+    "data_status_column": "Data!N",
+    "portal_results": [
+      "Selected",
+      "Hold",
+      "Rejected",
+      "Future Hold"
+    ],
+    "ends_record_on": [
+      "REJECTED",
+      "Future Hold"
+    ],
+    "tat_days_sheet": 10,
+    "tat_days_portal": 1
+  },
+  {
+    "code": "S09",
+    "no": 9,
+    "stage": "outward",
+    "name": "If hold, ask Ritesh Sir for status",
+    "doer": "KHUSHI; recruiter",
+    "how": "Mobile / WhatsApp / hold and join",
+    "planned_rule": "Only if Step 8 = HOLD (row 7 has the condition inverted); office-window rule on Step 8 actual + 15 days",
+    "results": [
+      "SELECTED",
+      "REJECTED"
+    ],
+    "sheet_columns": "OUTWARD FMS!AG:AJ",
+    "sheet_step": "Step 9",
+    "data_status_column": "Data!O",
+    "portal_results": [
+      "Selected",
+      "Rejected",
+      "Still Hold"
+    ],
+    "ends_record_on": [
+      "REJECTED"
+    ],
+    "optional": true,
+    "tat_days_sheet": 15,
+    "tat_days_portal": 4
+  },
+  {
+    "code": "S10",
+    "no": 10,
+    "stage": "outward",
+    "name": "2nd interview (hold)",
+    "doer": "KHUSHI; recruiter",
+    "how": "Manual interview",
+    "planned_rule": "Unless Step 9 = REJECTED; office-window rule on Step 9 actual + 15 days; actual only read when Step 9 = SELECTED",
+    "results": [
+      "SELECTED",
+      "REJECTED"
+    ],
+    "sheet_columns": "OUTWARD FMS!AK:AN",
+    "sheet_step": "Step 10",
+    "data_status_column": "Data!P",
+    "portal_results": [
+      "Selected",
+      "Rejected",
+      "Not Came"
+    ],
+    "ends_record_on": [
+      "REJECTED"
+    ],
+    "optional": true,
+    "tat_days_sheet": 15,
+    "tat_days_portal": 3
+  },
+  {
+    "code": "S11",
+    "no": 11,
+    "stage": "outward",
+    "name": "Final select or reject",
+    "doer": "KHUSHI; recruiter",
+    "how": "Manual",
+    "planned_rule": "Only if Step 8, 9 or 10 = SELECTED; 1 working day after the Step 8 (interview) actual, same clock time (header says 6; portal uses 6)",
+    "results": [
+      "SELECTED",
+      "REJECTED"
+    ],
+    "sheet_columns": "OUTWARD FMS!AO:AR",
+    "sheet_step": "Step 11",
+    "data_status_column": "Data!Q",
+    "portal_results": [
+      "Selected",
+      "Rejected"
+    ],
+    "ends_record_on": [
+      "REJECTED"
+    ],
+    "tat_days_sheet": "6 (formula 1)",
+    "tat_days_portal": 6
+  },
+  {
+    "code": "S12",
+    "no": 12,
+    "stage": "outward",
+    "name": "If selected, send e-mail to consultancy",
+    "doer": "KHUSHI; recruiter",
+    "how": "Google sheet / e-mail (portal: auto e-mail + WhatsApp)",
+    "planned_rule": "Office-window variant on Step 11 planned + 1 day (window test HOUR>0.375 and <10, else next working day)",
+    "results": [
+      "SEND"
+    ],
+    "sheet_columns": "OUTWARD FMS!AS:AV",
+    "sheet_step": "Step 12",
+    "data_status_column": "Data!S",
+    "portal_results": [
+      "Sent",
+      "Not Applicable"
+    ],
+    "tat_days_sheet": 1,
+    "tat_days_portal": 1
+  },
+  {
+    "code": "S13",
+    "no": 13,
+    "stage": "outward",
+    "name": "Joining date",
+    "doer": "KHUSHI; recruiter",
+    "how": "Manual date entry",
+    "planned_rule": "No planned formula in the sheet (typed date in AW). Steps Directory lists Step 13 as \"90 DAY REPLACEMENT\" without a column block. Portal: 2 working days after Step 12; \"Date Fixed\" creates the onboarding record",
+    "results": [
+      "(date typed)"
+    ],
+    "sheet_columns": "OUTWARD FMS!AW",
+    "sheet_step": "(13) Joining Date",
+    "portal_results": [
+      "Date Fixed",
+      "Not Joining"
+    ],
+    "ends_record_on": [
+      "Not Joining"
+    ],
+    "tat_days_sheet": 1,
+    "tat_days_portal": 2
+  },
+  {
+    "code": "S14",
+    "no": 14,
+    "stage": "outward",
+    "name": "PC verification (outward)",
+    "doer": "PC 1; pc",
+    "how": "Google sheet \"(AC+1)\"",
+    "planned_rule": "Office-window variant on Step 8 (interview) actual + 1 day. Portal: also activated after any terminal result from Step 8 onward",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "OUTWARD FMS!AX:BA",
+    "sheet_step": "Step 14",
+    "portal_results": [
+      "Verified",
+      "Issue Found"
+    ],
+    "tat_days_sheet": 1,
+    "tat_days_portal": 1
+  },
+  {
+    "code": "S15",
+    "no": 15,
+    "stage": "onboarding",
+    "name": "Pre onboarding",
+    "doer": "HR (Steps Directory: Meet); hr",
+    "how": "Google sheet checklist",
+    "planned_rule": "2 working days BEFORE the joining date: WORKDAY.INTL(A,-2,\"0000001\")+time(A); joining date A = MAXIFS of OUTWARD FMS AP/AW by name",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "ONBOARDING FMS!I:L",
+    "sheet_step": "Step 15",
+    "portal_results": [
+      "Done"
+    ],
+    "anchor": "joining",
+    "tat_days_sheet": -2,
+    "tat_days_portal": -2
+  },
+  {
+    "code": "S16",
+    "no": 16,
+    "stage": "onboarding",
+    "name": "Day 1 orientation / induction / HR overview",
+    "doer": "HR (Meet); hr",
+    "how": "Google sheet checklist",
+    "planned_rule": "2 working days after Step 15 actual, same clock time",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "ONBOARDING FMS!M:P",
+    "sheet_step": "Step 16",
+    "portal_results": [
+      "Joined",
+      "Not Joined"
+    ],
+    "ends_record_on": [
+      "Not Joined"
+    ],
+    "tat_days_sheet": 2,
+    "tat_days_portal": 2
+  },
+  {
+    "code": "S17",
+    "no": 17,
+    "stage": "onboarding",
+    "name": "Training",
+    "doer": "HR (Meet); hr",
+    "how": "Buddy + HOD, Google sheet",
+    "planned_rule": "6 working days after Step 16 actual; many rows gated on Staff onboarding (AQ) = \"Yes\"",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "ONBOARDING FMS!Q:T",
+    "sheet_step": "Step 17",
+    "portal_results": [
+      "Done"
+    ],
+    "tat_days_sheet": 6,
+    "tat_days_portal": 6
+  },
+  {
+    "code": "S18",
+    "no": 18,
+    "stage": "onboarding",
+    "name": "Joining form, documentation & company accessories provided",
+    "doer": "HR (Meet); hr",
+    "how": "Google sheet checklist",
+    "planned_rule": "6 working days after Step 17 actual (some rows gated on AQ = \"Yes\")",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "ONBOARDING FMS!U:X",
+    "sheet_step": "Step 18",
+    "portal_results": [
+      "Done"
+    ],
+    "tat_days_sheet": 6,
+    "tat_days_portal": 6
+  },
+  {
+    "code": "S19",
+    "no": 19,
+    "stage": "onboarding",
+    "name": "6-day follow-up",
+    "doer": "HR (Meet); hr",
+    "how": "Call / meeting",
+    "planned_rule": "Office-window rule on Step 18 PLANNED (not actual) + 6 days",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "ONBOARDING FMS!Y:AB",
+    "sheet_step": "Step 19",
+    "portal_results": [
+      "Working",
+      "Left"
+    ],
+    "ends_record_on": [
+      "Left"
+    ],
+    "tat_days_sheet": 6,
+    "tat_days_portal": 6
+  },
+  {
+    "code": "S20",
+    "no": 20,
+    "stage": "onboarding",
+    "name": "Candidate feedback form filled or not",
+    "doer": "HR (Meet); hr",
+    "how": "Feedback form link",
+    "planned_rule": "1 working day after Step 18 PLANNED, same clock time",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "ONBOARDING FMS!AC:AF",
+    "sheet_step": "Step 20",
+    "portal_results": [
+      "Filled",
+      "Not Filled"
+    ],
+    "tat_days_sheet": 1,
+    "tat_days_portal": 1
+  },
+  {
+    "code": "S21",
+    "no": 21,
+    "stage": "onboarding",
+    "name": "MIS scoring add",
+    "doer": "EA (Steps Directory: Sapna); ea",
+    "how": "MIS sheet",
+    "planned_rule": "1 working day after Step 20 planned",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "ONBOARDING FMS!AG:AJ",
+    "sheet_step": "Step 21",
+    "portal_results": [
+      "Done"
+    ],
+    "tat_days_sheet": 1,
+    "tat_days_portal": 1
+  },
+  {
+    "code": "S22",
+    "no": 22,
+    "stage": "onboarding",
+    "name": "Placement agency payment",
+    "doer": "HR (Meet); hr",
+    "how": "Accounts payment; amount captured in the step form (Data!AH)",
+    "planned_rule": "60 working days after the joining date at 20:00: WORKDAY.INTL(INT(A),60,\"0000001\")+20/24 (header says 75; portal 75 days anchored on joining)",
+    "results": [
+      "Done (+ manual AN: Done / Pending / Left, AO amount)"
+    ],
+    "sheet_columns": "ONBOARDING FMS!AK:AP",
+    "sheet_step": "Step 22",
+    "portal_results": [
+      "Paid",
+      "Not Applicable"
+    ],
+    "anchor": "joining",
+    "tat_days_sheet": "75 (formula 60)",
+    "tat_days_portal": 75
+  },
+  {
+    "code": "S23",
+    "no": 23,
+    "stage": "retention",
+    "name": "90 days follow-up: is the candidate there or not",
+    "doer": "HR (Meet); hr",
+    "how": "Call / HOD",
+    "planned_rule": "90 working days after the Pre-onboarding PLANNED date (I), same clock time (portal: 90 days anchored on joining)",
+    "results": [
+      "Yes",
+      "No"
+    ],
+    "sheet_columns": "ONBOARDING FMS!AR:AU",
+    "sheet_step": "Step 23",
+    "data_status_column": "Data!AC",
+    "portal_results": [
+      "Working",
+      "Left"
+    ],
+    "ends_record_on": [
+      "No"
+    ],
+    "anchor": "joining",
+    "tat_days_sheet": 90,
+    "tat_days_portal": 90
+  },
+  {
+    "code": "S24",
+    "no": 24,
+    "stage": "onboarding",
+    "name": "Staff onboarding",
+    "doer": "maitri; portal role accounts",
+    "how": "Manual entry in sheet column AQ (no step block)",
+    "planned_rule": "None in the sheet (header \"15 days\"); portal: 15 days anchored on joining",
+    "results": [
+      "Yes",
+      "No",
+      "Left"
+    ],
+    "sheet_columns": "ONBOARDING FMS!AQ",
+    "sheet_step": "(unnumbered) Satff On boarding",
+    "portal_results": [
+      "Yes",
+      "No",
+      "Left"
+    ],
+    "ends_record_on": [
+      "Left"
+    ],
+    "anchor": "joining",
+    "tat_days_sheet": "15 days",
+    "tat_days_portal": 15
+  },
+  {
+    "code": "S25",
+    "no": 25,
+    "stage": "retention",
+    "name": "30 days follow-up: is the candidate there or not",
+    "doer": "HR (Meet); hr",
+    "how": "Call / HOD",
+    "planned_rule": "30 working days after the Pre-onboarding PLANNED date (I) (portal: 30 days anchored on joining)",
+    "results": [
+      "Yes",
+      "No"
+    ],
+    "sheet_columns": "ONBOARDING FMS!AV:AY",
+    "sheet_step": "Step 25",
+    "data_status_column": "Data!AF",
+    "portal_results": [
+      "Working",
+      "Left"
+    ],
+    "ends_record_on": [
+      "No"
+    ],
+    "anchor": "joining",
+    "tat_days_sheet": 30,
+    "tat_days_portal": 30
+  },
+  {
+    "code": "S26",
+    "no": 26,
+    "stage": "retention",
+    "name": "60 days follow-up: is the candidate there or not",
+    "doer": "HR (Meet); hr",
+    "how": "Call / HOD",
+    "planned_rule": "60 working days after the Pre-onboarding PLANNED date (I) (portal: 60 days anchored on joining)",
+    "results": [
+      "Yes",
+      "No"
+    ],
+    "sheet_columns": "ONBOARDING FMS!AZ:BC",
+    "sheet_step": "Step 26",
+    "data_status_column": "Data!AG",
+    "portal_results": [
+      "Working",
+      "Left"
+    ],
+    "ends_record_on": [
+      "No"
+    ],
+    "anchor": "joining",
+    "tat_days_sheet": 60,
+    "tat_days_portal": 60
+  },
+  {
+    "code": "S27",
+    "no": 27,
+    "stage": "onboarding",
+    "name": "PC verification (onboarding)",
+    "doer": "PC 1; pc",
+    "how": "Google sheet",
+    "planned_rule": "Office-window rule on the 90-day follow-up actual (AS) + 1 day; portal also activates it after Left / Not Joined",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "ONBOARDING FMS!BD:BG",
+    "sheet_step": "Step 24 (VERIFICATION)",
+    "portal_results": [
+      "Verified",
+      "Issue Found"
+    ],
+    "tat_days_sheet": 1,
+    "tat_days_portal": 1
+  },
+  {
+    "code": "IF01",
+    "no": 1,
+    "stage": "outward",
+    "name": "PC verification of interview form entry (FMS-26B)",
+    "doer": "PC 1",
+    "how": "Google sheet check of the interview Google form row",
+    "planned_rule": "1 working day after the interview form timestamp, same clock time: WORKDAY.INTL(A,1,\"0000001\")+time(A)",
+    "results": [
+      "Done"
+    ],
+    "sheet_columns": "26B ' INTERVIEW FMS'!AA:AD",
+    "sheet_step": "Step 1 (26B)",
+    "workbook": "FMS-26B INTERVIEW GOOGLE FORM",
+    "portal_equivalent": "covered by S06 interview form + candidates.form_data",
+    "tat_days_sheet": 1
+  }
+]

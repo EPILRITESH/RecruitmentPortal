@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 1) change the name  2) `npx wrangler d1 create <name>` and paste the database_id  3) npm run deploy
+  "name": "epil-portal",
+  "main": "server/src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "upload_source_maps": true,
+  "workers_dev": true,
+  "preview_urls": true,
+  // custom domain (zone must be in this Cloudflare account):
+  // "routes": [{ "pattern": "portal.epil.biz", "custom_domain": true }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "epil-portal", "database_id": "REPLACE-WITH-D1-ID", "migrations_dir": "server/migrations" }
+  ]
+  // uploads > 1.9 MB: enable R2 and add
+  // "r2_buckets": [{ "binding": "FILES", "bucket_name": "epil-portal-files" }]
+}
