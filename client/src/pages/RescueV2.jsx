@@ -80,12 +80,13 @@ export default function RescueV2() {
   const setK = (k) => (v) => setF({ ...f, [k]: v });
   const changeTab = (v) => { setF({ key: '', step: '', show: f.show, pcStage: '' }); setPicked(new Set()); setTab(v); };
   // only rows still visible stay ticked (filters / refresh can hide them)
-  const pickedRows = rows.filter((t) => picked.has(t.id));
-  const select = {
+  // checkboxes only appear once one Step Code is chosen, so a bulk update is always for one step
+  const pickedRows = f.step ? rows.filter((t) => picked.has(t.id)) : [];
+  const select = f.step ? {
     ids: picked,
     toggle: (id) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; }),
     toggleAll: (ids) => setPicked(new Set(ids)),
-  };
+  } : null;
   const pickStep = (code) => { setF({ ...f, step: code }); setPicked((p) => new Set(rows.filter((t) => p.has(t.id) && t.step_code === code).map((t) => t.id))); };
 
   const contact = (t) => t.mobile && (
@@ -195,11 +196,12 @@ export default function RescueV2() {
           {stat('Late – not followed up', late.filter((x) => !x.follow1_at).length, 'bg-[#b2ebf2]', () => setK('show')('none'))}
         </div>
 
+        {!f.step && rows.length > 0 && <p className="mb-2 text-sm text-slate-600">To mark steps as done with checkboxes, first choose a step in the yellow <b>Step Code</b> filter.</p>}
         <FmsTable title={TITLE[tab]} rows={rows} stripes={STRIPES[tab] || ['bg-[#fff2cc]', 'bg-[#b2ebf2]']} actionLabel="Update" action={action} select={select}
           filters={<>
             <YellowSelect value={f.show} onChange={setK('show')} placeholder="All pending" options={SHOW.slice(1)} />
             {tab === 'pc' && <YellowSelect value={f.pcStage} onChange={setK('pcStage')} placeholder="All stages" options={[{ value: 'inward', label: 'Inward (Step 3)' }, { value: 'outward', label: 'Outward (Step 14)' }, { value: 'onboarding', label: 'Onboarding (Step 27)' }]} />}
-            <YellowSelect value={f.step} onChange={setK('step')} placeholder="Step Code" options={steps} />
+            <YellowSelect value={f.step} onChange={(v) => { setPicked(new Set()); setK('step')(v); }} placeholder="Step Code" options={steps} />
             <YellowSelect value={f.key} onChange={setK('key')} placeholder="Unique Key" options={keys} />
             {dateFilter}
           </>}
