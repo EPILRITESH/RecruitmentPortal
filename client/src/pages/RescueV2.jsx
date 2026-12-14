@@ -81,19 +81,16 @@ export default function RescueV2() {
   );
   const delayCell = (t) => (t.late ? <span className={`font-semibold ${t.delay_days > 7 ? 'text-rose-700' : 'text-amber-700'}`}>{t.delay_days} {t.delay_days === 1 ? 'day' : 'days'}</span> : <span className="text-emerald-700">On time</span>);
   const followCell = (at, due) => (at ? <span className={due ? 'rounded bg-rose-100 px-1 font-semibold text-rose-700' : ''}>{fmtDate(at, false)}</span> : '—');
+  // Follow-1 is set from the Follow-1 column, Follow-2 from the Follow-2 column; Update column = only the step update
+  const setBtn = (t, n) => <button onClick={() => setFollow(t)} className="font-medium text-rose-700 underline hover:text-rose-900">Set Follow-{n}</button>;
   const rescueCols = [
     { label: 'Delay', render: delayCell },
-    { label: 'Follow-1', render: (t) => followCell(t.follow1_at, t.follow_due && !t.follow2_at) },
-    { label: 'Follow-2', render: (t) => followCell(t.follow2_at, t.follow_due && !!t.follow2_at) },
+    { label: 'Follow-1', render: (t) => (t.follow1_at ? followCell(t.follow1_at, t.follow_due && !t.follow2_at)
+      : t.late && canFollow ? setBtn(t, 1) : '—') },
+    { label: 'Follow-2', render: (t) => (t.follow2_at ? followCell(t.follow2_at, t.follow_due)
+      : t.follow1_at && canFollow ? setBtn(t, 2) : '—') },
   ];
-  const action = (t) => (
-    <div className="flex flex-col items-center gap-1">
-      <button onClick={() => setActive(t)} className="font-medium text-slate-900 underline hover:text-indigo-700">Click here</button>
-      {t.late && canFollow && !(t.follow2_at && !t.follow_due) && (
-        <button onClick={() => setFollow(t)} className="text-xs font-medium text-rose-700 underline">Set Follow-{t.follow1_at ? 2 : 1}</button>
-      )}
-    </div>
-  );
+  const action = (t) => <button onClick={() => setActive(t)} className="font-medium text-slate-900 underline hover:text-indigo-700">Click here</button>;
   const COLS = {
     inward: [
       { label: 'Unique Key', render: keyCell },
@@ -186,7 +183,7 @@ export default function RescueV2() {
           {stat('Late – not followed up', late.filter((x) => !x.follow1_at).length, 'bg-[#b2ebf2]', () => setK('show')('none'))}
         </div>
 
-        <FmsTable title={TITLE[tab]} rows={rows} stripes={STRIPES[tab] || ['bg-[#fff2cc]', 'bg-[#b2ebf2]']} actionLabel="Update / Follow-up" action={action}
+        <FmsTable title={TITLE[tab]} rows={rows} stripes={STRIPES[tab] || ['bg-[#fff2cc]', 'bg-[#b2ebf2]']} actionLabel="Update" action={action}
           filters={<>
             <YellowSelect value={f.show} onChange={setK('show')} placeholder="All pending" options={SHOW.slice(1)} />
             {tab === 'pc' && <YellowSelect value={f.pcStage} onChange={setK('pcStage')} placeholder="All stages" options={[{ value: 'inward', label: 'Inward (Step 3)' }, { value: 'outward', label: 'Outward (Step 14)' }, { value: 'onboarding', label: 'Onboarding (Step 27)' }]} />}
