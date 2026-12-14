@@ -63,10 +63,12 @@ export default function RescueV2() {
   const refresh = () => { reload(); reloadRescue(); };
 
   const all = (data || []).map(withRescue);
-  const lateAll = rescue ? ['inward', 'outward', 'onboarding'].flatMap((k) => rescue[k].flatMap((b) => b.items)) : [];
-  const followDue = lateAll.filter((x) => x.follow_due).length;
+  const followDue = all.filter((t) => t.follow_due).length;
   const stageRows = (stage) => (stage === 'pc' ? all.filter((t) => t.doer_role === 'pc') : all.filter((t) => t.stage === stage));
-  const lateOf = (stage) => (stage === 'pc' ? lateAll : lateAll.filter((x) => x.stage === stage));
+  // late counts come from the same rows as the tab total, so Late can never be more than the total
+  // (PC tab = only PC verification steps, like its table)
+  const lateOf = (stage) => stageRows(stage).filter((t) => t.late);
+  const gridBlocks = (k) => (rescue?.[k] || []).map((b) => ({ ...b, items: tab === 'pc' ? b.items.filter((x) => x.doer_role === 'pc') : b.items })).filter((b) => b.items.length);
   const pass = (t) => (!f.key || t.record_code === f.key) && (!f.step || t.step_code === f.step)
     && (!f.pcStage || t.stage === f.pcStage)
     && (f.show !== 'late' || t.late) && (f.show !== 'due' || t.follow_due) && (f.show !== 'none' || (t.late && !t.follow1_at));
@@ -158,7 +160,7 @@ export default function RescueV2() {
             A step is late once its planned date has passed. PC sets Follow-1, then Follow-2 if it is still not done. Red = follow-up date reached.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge color={followDue ? 'red' : 'green'}><Siren className="h-3.5 w-3.5" />{followDue} follow-up{followDue === 1 ? "" : "s"} due</Badge>
+          <Badge color={followDue ? 'red' : 'green'}><Siren className="h-3.5 w-3.5" />{followDue} follow-up{followDue === 1 ? '' : 's'} due</Badge>
           {tab !== 'pc' && !isAdmin && <Tabs value={scope} onChange={setScope} tabs={[{ value: 'mine', label: 'My steps' }, { value: 'all', label: 'Whole team' }]} />}
           <button onClick={refresh} className="rounded-lg border border-slate-300 bg-white p-2 text-slate-600 hover:bg-slate-50" title="Refresh"><RefreshCw className="h-4 w-4" /></button>
         </div>
@@ -197,9 +199,9 @@ export default function RescueV2() {
           <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">Rescue sheet – late steps by step (Planned · Delay · Follow-1 · Follow-2)</h2>
           <button onClick={() => setGrid(!grid)} className="text-sm text-slate-600 underline">{grid ? 'Hide' : 'Show'}</button>
         </div>
-        {grid && (gridStages.every((k) => !rescue[k].length)
+        {grid && (gridStages.every((k) => !gridBlocks(k).length)
           ? <div className="mb-8 rounded-sm bg-white p-6 text-center text-sm text-slate-400 ring-1 ring-slate-200">Nothing is late here – great job!</div>
-          : gridStages.map((k) => <StageGrid key={k} title={GRID_TITLE[k]} blocks={rescue[k]} onFollow={setFollow} onUpdate={setActive} canFollow={canFollow} />))}
+          : gridStages.map((k) => <StageGrid key={k} title={GRID_TITLE[k]} blocks={gridBlocks(k)} onFollow={setFollow} onUpdate={setActive} canFollow={canFollow} />))}
       </div>}
 
       {active && <TaskModal task={{ ...active, title: active.title || active.name }} onClose={() => setActive(null)} onDone={refresh} />}
