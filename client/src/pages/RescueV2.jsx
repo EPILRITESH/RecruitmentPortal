@@ -5,6 +5,7 @@ import { auth, fmtDate } from '../api';
 import { useApi, Spinner, Tabs, Badge } from '../components/ui';
 import { TaskModal } from '../components/workflow';
 import MessageModal from '../components/MessageModal';
+import BulkStepBar from '../components/BulkStepBar';
 import { FollowModal, StageGrid } from './Rescue';
 import { FmsTable, YellowSelect, planned, keyCell, STAGES, TEMPLATE_FOR, iso } from './Looker';
 
@@ -46,6 +47,7 @@ export default function RescueV2() {
   const [active, setActive] = useState(null);
   const [follow, setFollow] = useState(null);
   const [msg, setMsg] = useState(null);
+  const [picked, setPicked] = useState(() => new Set()); // ticked step ids for bulk update
 
   const q = useMemo(() => {
     const p = new URLSearchParams({ scope, when: 'all' });
@@ -76,7 +78,15 @@ export default function RescueV2() {
   const keys = [...new Set(stageRows(tab).map((t) => t.record_code))].sort();
   const steps = [...new Map(stageRows(tab).map((t) => [t.step_code, { value: t.step_code, label: `Step ${t.no} – ${t.short_name}` }])).values()].sort((a, b) => a.value.localeCompare(b.value));
   const setK = (k) => (v) => setF({ ...f, [k]: v });
-  const changeTab = (v) => { setF({ key: '', step: '', show: f.show, pcStage: '' }); setTab(v); };
+  const changeTab = (v) => { setF({ key: '', step: '', show: f.show, pcStage: '' }); setPicked(new Set()); setTab(v); };
+  // only rows still visible stay ticked (filters / refresh can hide them)
+  const pickedRows = rows.filter((t) => picked.has(t.id));
+  const select = {
+    ids: picked,
+    toggle: (id) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; }),
+    toggleAll: (ids) => setPicked(new Set(ids)),
+  };
+  const pickStep = (code) => { setF({ ...f, step: code }); setPicked((p) => new Set(rows.filter((t) => p.has(t.id) && t.step_code === code).map((t) => t.id))); };
 
   const contact = (t) => t.mobile && (
     <button onClick={() => setMsg(t)} title="WhatsApp" className="ml-1 align-middle text-[#1ebe5b]"><MessageCircle className="inline h-3.5 w-3.5" /></button>
@@ -185,7 +195,7 @@ export default function RescueV2() {
           {stat('Late – not followed up', late.filter((x) => !x.follow1_at).length, 'bg-[#b2ebf2]', () => setK('show')('none'))}
         </div>
 
-        <FmsTable title={TITLE[tab]} rows={rows} stripes={STRIPES[tab] || ['bg-[#fff2cc]', 'bg-[#b2ebf2]']} actionLabel="Update" action={action}
+        <FmsTable title={TITLE[tab]} rows={rows} stripes={STRIPES[tab] || ['bg-[#fff2cc]', 'bg-[#b2ebf2]']} actionLabel="Update" action={action} select={select}
           filters={<>
             <YellowSelect value={f.show} onChange={setK('show')} placeholder="All pending" options={SHOW.slice(1)} />
             {tab === 'pc' && <YellowSelect value={f.pcStage} onChange={setK('pcStage')} placeholder="All stages" options={[{ value: 'inward', label: 'Inward (Step 3)' }, { value: 'outward', label: 'Outward (Step 14)' }, { value: 'onboarding', label: 'Onboarding (Step 27)' }]} />}
@@ -194,6 +204,9 @@ export default function RescueV2() {
             {dateFilter}
           </>}
           columns={[...COLS[tab], ...rescueCols]} />
+
+        <BulkStepBar rows={pickedRows} onClear={() => setPicked(new Set())} onPickStep={pickStep}
+          onDone={(failedIds) => { setPicked(new Set(failedIds)); refresh(); }} />
 
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">Rescue sheet – late steps by step (Planned · Delay · Follow-1 · Follow-2)</h2>

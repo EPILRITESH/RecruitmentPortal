@@ -40,6 +40,19 @@ r.post('/tasks/:id/complete', async (req, res) => {
   const inst = await completeStep(Number(req.params.id), req.body || {}, req.user);
   res.json(inst);
 });
+// Bulk update (Rescue Board V2): the same result for many waiting steps, one by one, so every
+// step still gets its own actual time, delay, next step and automations. Errors are reported per step.
+r.post('/tasks/bulk-complete', async (req, res) => {
+  const { ids, result, remark, data = {} } = req.body || {};
+  if (!Array.isArray(ids) || !ids.length) throw httpError(400, 'Select at least one step');
+  if (ids.length > 200) throw httpError(400, 'Update at most 200 steps at a time');
+  if (!result) throw httpError(400, 'Choose a result');
+  const done = []; const failed = [];
+  for (const id of ids) {
+    try { await completeStep(Number(id), { result, remark, data }, req.user); done.push(id); } catch (e) { failed.push({ id, error: e.message }); }
+  }
+  res.json({ done, failed });
+});
 r.post('/tasks/:id/follow-up', async (req, res) => {
   await run('UPDATE step_instances SET follow_ups=follow_ups+1, last_follow_up=?, remark=COALESCE(?,remark) WHERE id=?', now(), req.body?.remark, req.params.id);
   res.json({ ok: true });

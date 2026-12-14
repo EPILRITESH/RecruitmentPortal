@@ -28,7 +28,9 @@ export function Title({ children }) {
   return <div className="inline-block border-2 border-slate-800/70 bg-[#4caf50] px-5 py-2 text-lg font-extrabold uppercase tracking-tight text-slate-950 sm:text-xl">{children}</div>;
 }
 
-export function FmsTable({ title, rows, columns, stripes, onOpen, filters, action, actionLabel = 'Update' }) {
+// select (optional) = { ids: Set, toggle(id), toggleAll(ids) } → adds a checkbox column for bulk updates
+export function FmsTable({ title, rows, columns, stripes, onOpen, filters, action, actionLabel = 'Update', select }) {
+  const allOn = select && rows.length > 0 && rows.every((t) => select.ids.has(t.id));
   return (
     <section className="mb-8 rounded-sm bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -39,6 +41,7 @@ export function FmsTable({ title, rows, columns, stripes, onOpen, filters, actio
         <table className="w-full min-w-[760px] text-[13px]">
           <thead>
             <tr className="bg-[#4caf50] text-slate-950">
+              {select && <th className="w-8 px-2 py-2"><input type="checkbox" className="h-4 w-4 accent-[#1b5e20]" title="Select all" checked={allOn} onChange={() => select.toggleAll(allOn ? [] : rows.map((t) => t.id))} /></th>}
               <th className="w-10 px-2 py-2" />
               {columns.map((c) => <th key={c.label} className="px-2 py-2 text-center font-bold uppercase">{c.label}</th>)}
               <th className="px-2 py-2 text-center font-bold uppercase">{actionLabel}</th>
@@ -46,7 +49,8 @@ export function FmsTable({ title, rows, columns, stripes, onOpen, filters, actio
           </thead>
           <tbody>
             {rows.map((t, i) => (
-              <tr key={t.id} className={stripes[i % 2]}>
+              <tr key={t.id} className={select?.ids.has(t.id) ? 'bg-amber-200' : stripes[i % 2]}>
+                {select && <td className="px-2 py-2 align-top"><input type="checkbox" className="h-4 w-4 accent-[#1b5e20]" checked={select.ids.has(t.id)} onChange={() => select.toggle(t.id)} /></td>}
                 <td className="px-2 py-2 align-top text-slate-700">{i + 1}.</td>
                 {columns.map((c) => <td key={c.label} className="px-2 py-2 text-center align-top text-slate-800">{c.render(t)}</td>)}
                 <td className="whitespace-nowrap px-2 py-2 text-center align-top">
@@ -54,7 +58,7 @@ export function FmsTable({ title, rows, columns, stripes, onOpen, filters, actio
                 </td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={columns.length + 2} className="bg-white px-3 py-8 text-center text-sm text-slate-400">Nothing pending here 🎉</td></tr>}
+            {!rows.length && <tr><td colSpan={columns.length + (select ? 3 : 2)} className="bg-white px-3 py-8 text-center text-sm text-slate-400">Nothing pending here 🎉</td></tr>}
           </tbody>
         </table>
       </div>
