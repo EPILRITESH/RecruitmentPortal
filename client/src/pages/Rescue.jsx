@@ -39,7 +39,7 @@ export function FollowModal({ item, onClose, onDone }) {
   );
 }
 
-function StageGrid({ title, blocks, onFollow, onUpdate, canFollow }) {
+export function StageGrid({ title, blocks, onFollow, onUpdate, canFollow }) {
   if (!blocks.length) return null;
   const depth = Math.max(...blocks.map((b) => b.items.length));
   return (

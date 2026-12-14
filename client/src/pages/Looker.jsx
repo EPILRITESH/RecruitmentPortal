@@ -8,12 +8,13 @@ import { useApi, Spinner, Tabs } from '../components/ui';
 import { TaskModal } from '../components/workflow';
 import MessageModal from '../components/MessageModal';
 
+/* eslint-disable react-refresh/only-export-components */
 // Looker-style task board (replaces the old Looker Studio report): one table per FMS, every row has "Click here" to update.
-const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const recordLink = (t) => (t.entity_type === 'requirement' ? `/requirements/${t.entity_id}` : t.entity_type === 'candidate' ? `/candidates/${t.entity_id}` : `/onboarding/${t.entity_id}`);
-const TEMPLATE_FOR = { S05: 'interest', S06: 'apply_form', S07: 'interview', S12: 'selection', S20: 'feedback' };
+export const TEMPLATE_FOR = { S05: 'interest', S06: 'apply_form', S07: 'interview', S12: 'selection', S20: 'feedback' };
 
-function YellowSelect({ value, onChange, options, placeholder, className = '' }) {
+export function YellowSelect({ value, onChange, options, placeholder, className = '' }) {
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)}
       className={`rounded-sm border border-amber-500 bg-amber-400 px-3 py-2 text-sm text-slate-900 shadow-sm outline-none ${className}`}>
@@ -23,11 +24,11 @@ function YellowSelect({ value, onChange, options, placeholder, className = '' })
   );
 }
 
-function Title({ children }) {
+export function Title({ children }) {
   return <div className="inline-block border-2 border-slate-800/70 bg-[#4caf50] px-5 py-2 text-lg font-extrabold uppercase tracking-tight text-slate-950 sm:text-xl">{children}</div>;
 }
 
-function FmsTable({ title, rows, columns, stripes, onOpen, filters, action, actionLabel = 'Update' }) {
+export function FmsTable({ title, rows, columns, stripes, onOpen, filters, action, actionLabel = 'Update' }) {
   return (
     <section className="mb-8 rounded-sm bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -62,13 +63,13 @@ function FmsTable({ title, rows, columns, stripes, onOpen, filters, action, acti
   );
 }
 
-const planned = (t) => {
+export const planned = (t) => {
   const late = t.overdue_hours > 0;
   return <span className={late ? 'font-semibold text-rose-700' : ''}>{fmtDate(t.planned_at)}</span>;
 };
-const keyCell = (t) => <Link to={recordLink(t)} className="font-medium text-slate-900 hover:underline">{t.record_code}</Link>;
+export const keyCell = (t) => <Link to={recordLink(t)} className="font-medium text-slate-900 hover:underline">{t.record_code}</Link>;
 
-const STAGES = [
+export const STAGES = [
   { value: 'inward', label: 'Inward', hint: 'Step 1 Checklist → Step 2 Job posting → Step 3 PC verification' },
   { value: 'outward', label: 'Outward', hint: 'Step 4 Screening → interview → result → selection → Step 13 Joining date → Step 14 PC verification' },
   { value: 'onboarding', label: 'Onboarding', hint: 'Step 15 Pre onboarding → Day 1 → training → follow-ups → 90 days → Step 27 PC verification' },

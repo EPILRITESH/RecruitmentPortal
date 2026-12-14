@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, ListChecks, ClipboardList, Siren, Users, UserCheck, Bot, Settings, BookOpen, LogOut, Menu, X, Wallet, FileSpreadsheet, HandCoins,
+  LayoutDashboard, ListChecks, LifeBuoy, ClipboardList, Siren, Users, UserCheck, Bot, Settings, BookOpen, LogOut, Menu, X, Wallet, FileSpreadsheet, HandCoins,
 } from 'lucide-react';
 import { api, auth, ROLE_LABEL } from '../api';
 
@@ -9,6 +9,7 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/looker', label: 'Looker', icon: ListChecks, badge: 'tasks' },
   { to: '/rescue', label: 'Rescue Board', icon: Siren, badge: 'rescue' },
+  { to: '/rescue-v2', label: 'Rescue Board V2', icon: LifeBuoy, badge: 'rescue' },
   { section: 'Recruitment' },
   { to: '/requirements', label: 'Inward – Requirements', icon: ClipboardList },
   { to: '/candidates', label: 'Outward – Candidates', icon: Users },

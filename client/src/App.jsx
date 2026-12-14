@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import Deck from './pages/Deck';
 import Looker from './pages/Looker';
 import Rescue from './pages/Rescue';
+import RescueV2 from './pages/RescueV2';
 import Requirements from './pages/Requirements';
 import RequirementDetail from './pages/RequirementDetail';
 import Candidates from './pages/Candidates';
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="/looker" element={<Looker />} />
           <Route path="/tasks" element={<Navigate to="/looker" replace />} />
           <Route path="/rescue" element={<Rescue />} />
+          <Route path="/rescue-v2" element={<RescueV2 />} />
           <Route path="/jd" element={<Navigate to="/requirements?view=jd" replace />} />
           <Route path="/requirements" element={<Requirements />} />
           <Route path="/requirements/:id" element={<RequirementDetail />} />
