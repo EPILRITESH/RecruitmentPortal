@@ -149,7 +149,7 @@ function DateRange({ value, onChange, today }) {
         <span className="flex-1 truncate text-left">{value.from || value.to ? `${value.from ? fmt(value.from) : '…'} - ${value.to ? fmt(value.to) : '…'}` : 'Select date range'}</span><ChevronDown className="h-4 w-4 shrink-0 text-slate-500" />
       </button>
       {open && (
-        <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700 shadow-2xl">
+        <div className="absolute right-0 z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700 shadow-2xl">
           <div className="mb-3 flex flex-wrap gap-1">{presets.map(([l, f, to]) => (
             <button key={l} className={`rounded-full border px-2 py-0.5 ${value.from === f && value.to === to ? 'border-[#1a73e8] bg-sky-50 text-[#1a73e8]' : 'border-slate-200 hover:bg-slate-50'}`}
               onClick={() => { onChange({ from: f, to }); setPicking(null); setOpen(false); }}>{l}</button>
@@ -165,25 +165,25 @@ function Canvas({ filters, children, boxed }) {
   const pg = useContext(DeckPage);
   return (
     <div className="mx-auto w-full max-w-[1240px]">
-      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-r from-[#0d4a2f] via-[#14653f] to-[#1f8a4c] px-6 pb-7 pt-5 shadow-xl shadow-emerald-900/20">
+      <div className="relative z-20 rounded-[28px] bg-gradient-to-r from-[#0d4a2f] via-[#14653f] to-[#1f8a4c] px-4 pb-6 pt-5 shadow-xl shadow-emerald-900/20 sm:px-6">
         {/* soft curves like a Power BI banner */}
-        <svg className="pointer-events-none absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 1200 160">
+        <svg className="pointer-events-none absolute inset-0 h-full w-full rounded-[28px]" preserveAspectRatio="none" viewBox="0 0 1200 160">
           <path d="M0 150 C 300 90 600 170 1200 60 L1200 160 L0 160 Z" fill="#ffffff" opacity="0.06" />
           <path d="M520 0 C 700 80 900 40 1200 120 L1200 0 Z" fill="#4ade80" opacity="0.18" />
         </svg>
         <div className="relative flex flex-wrap items-center gap-x-5 gap-y-4">
           <div className="flex min-w-[240px] flex-1 items-center gap-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25"><Users className="h-8 w-8 text-white" /></span>
+            <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25 sm:flex"><Users className="h-8 w-8 text-white" /></span>
             <div className="min-w-0">
-              <div className="text-[26px] font-bold leading-tight tracking-tight text-white">Recruitment Dashboard</div>
+              <div className="whitespace-nowrap text-[20px] font-bold leading-tight tracking-tight text-white sm:text-[26px]">Recruitment Dashboard</div>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-emerald-50/90">
                 <span>Talent Today</span><span className="h-1 w-1 rounded-full bg-emerald-200" /><span>Growth Tomorrow</span>
                 {pg.title && <span className="ml-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-white ring-1 ring-white/20">{pg.no ? `Page ${pg.no} · ` : ''}{pg.title}</span>}
               </div>
             </div>
           </div>
-          {filters && <div className="flex flex-wrap items-center justify-end gap-2.5">{filters}</div>}
-          <div className="hidden h-11 items-center border-l border-white/25 pl-5 xl:flex"><BarChart3 className="h-8 w-8 text-white" /></div>
+          {filters && <div className="flex w-full flex-wrap items-center gap-2.5 xl:w-auto xl:justify-end">{filters}</div>}
+          <div className="hidden h-11 items-center border-l border-white/25 pl-5 2xl:flex"><BarChart3 className="h-8 w-8 text-white" /></div>
         </div>
       </div>
       <div className="px-1 pb-10 pt-6">{boxed ? <div className={card}>{children}</div> : children}</div>
@@ -236,7 +236,7 @@ const Title = ({ children, className = '', right }) => {
 const th = 'border-b border-white bg-slate-100 px-2 py-2.5 text-[11px] font-semibold leading-tight text-slate-700';
 const td = 'border-b border-slate-100 px-2 py-1.5 text-[12px] tabular-nums text-slate-800';
 const tf = 'bg-emerald-50 px-2 py-2 text-[12px] font-bold tabular-nums text-slate-800';
-const box = 'overflow-hidden rounded-xl ring-1 ring-slate-100';
+const box = 'rounded-xl ring-1 ring-slate-100 [scrollbar-width:thin]';
 const card = 'mb-6 rounded-2xl bg-white p-4 shadow-[0_6px_28px_-12px_rgba(15,23,42,0.18)] ring-1 ring-slate-100 sm:p-5';
 
 // ---------------------------------------------------------------- data helpers
