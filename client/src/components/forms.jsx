@@ -1,3 +1,4 @@
+import RequirementSelect from './RequirementSelect';
 import { useEffect, useState } from 'react';
 import { Sparkles, Upload, AlertTriangle } from 'lucide-react';
 import { api, fmtDate } from '../api';
@@ -175,14 +176,7 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
         </Field>
         <Field label="SR NO *"><input className="input" value={f.sr_no || ''} onChange={set('sr_no')} inputMode="numeric" /></Field>
         <Field label="Requirement (Inward)">
-          <select className="input" value={f.requirement_id ?? ''} onChange={set('requirement_id')}>
-            <option value="">— General pool —</option>
-            {[['Open inward', reqs.filter((r) => r.status === 'Open')], ['Closed / On hold inward', reqs.filter((r) => r.status !== 'Open')]].map(([g, list]) => list.length > 0 && (
-              <optgroup key={g} label={`${g} (${list.length})`}>
-                {list.map((r) => <option key={r.id} value={r.id}>{`${r.code} · ${r.designation} – ${r.company}${r.status !== 'Open' ? ` (${r.status || '—'})` : ''}`}</option>)}
-              </optgroup>
-            ))}
-          </select>
+          <RequirementSelect reqs={reqs} value={f.requirement_id} onChange={set('requirement_id')} />
           <p className="mt-1 text-[11px] text-slate-500">All inward entries are listed – Open first, then Closed / On hold.</p>
         </Field>
         <Field label="Outward entry date"><div className="input bg-slate-50 text-slate-500">{editing ? fmtDate(candidate.created_at) : `${fmtDate(new Date().toISOString(), false)} (automatic)`}</div></Field>

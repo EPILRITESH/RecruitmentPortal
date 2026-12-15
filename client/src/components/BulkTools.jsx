@@ -1,3 +1,4 @@
+import RequirementSelect from './RequirementSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, Upload, Sparkles } from 'lucide-react';
 import { api } from '../api';
@@ -38,7 +39,7 @@ function parseCSV(text) {
 
 function useOpenRequirements(open) {
   const [reqs, setReqs] = useState([]);
-  useEffect(() => { if (open) api('/requirements?status=Open').then(setReqs); }, [open]);
+  useEffect(() => { if (open) api('/requirements').then(setReqs); }, [open]);
   return reqs;
 }
 
@@ -113,7 +114,7 @@ export function ImportModal({ open, onClose, onDone, onSwitch }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="File (.xlsx / .csv)"><input type="file" accept=".xlsx,.csv" className="input" onChange={(e) => e.target.files[0] && load(e.target.files[0])} /></Field>
         <Field label="Platform (source) *"><Select value={source} onChange={(e) => setSource(e.target.value)} placeholder="Select" options={names('source')} /></Field>
-        <Field label="For requirement"><Select value={reqId} onChange={(e) => setReqId(e.target.value)} placeholder="General pool" options={reqs.map((r) => ({ value: r.id, label: `${r.code} · ${r.designation}` }))} /></Field>
+        <Field label="For requirement"><RequirementSelect reqs={reqs} value={reqId} onChange={(e) => setReqId(e.target.value)} placeholder="General pool" /></Field>
       </div>
       {header.length > 0 && (
         <>
@@ -170,7 +171,7 @@ export function ResumeBulkModal({ open, onClose, onDone, onSwitch }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Resumes"><input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" className="input" onChange={(e) => setFiles([...e.target.files])} /></Field>
         <Field label="Platform (source) *"><Select value={source} onChange={(e) => setSource(e.target.value)} placeholder="Select" options={names('source')} /></Field>
-        <Field label="For requirement"><Select value={reqId} onChange={(e) => setReqId(e.target.value)} placeholder="General pool" options={reqs.map((r) => ({ value: r.id, label: `${r.code} · ${r.designation}` }))} /></Field>
+        <Field label="For requirement"><RequirementSelect reqs={reqs} value={reqId} onChange={(e) => setReqId(e.target.value)} placeholder="General pool" /></Field>
       </div>
       {log.length > 0 && <pre className="mt-3 max-h-56 overflow-auto rounded bg-slate-50 p-2 text-xs">{log.join('\n')}</pre>}
     </Modal>
