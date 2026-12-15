@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useState, useCallback } from 'react';
 import { X, Loader2, Inbox } from 'lucide-react';
 import { api } from '../api';
@@ -77,8 +78,9 @@ export function Modal({ open, onClose, title, children, footer, wide }) {
     return () => window.removeEventListener('keydown', h);
   }, [open, onClose]);
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-[6vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+  // rendered on <body> so a modal opened from a sticky table cell is never hidden behind the table
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-[6vh] text-left font-normal normal-case" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className={`w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} rounded-xl bg-white shadow-xl`}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
           <h3 className="font-semibold text-slate-800">{title}</h3>
@@ -87,7 +89,8 @@ export function Modal({ open, onClose, title, children, footer, wide }) {
         <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -170,7 +173,7 @@ export function Toaster() {
     return () => { toastFn = null; };
   }, []);
   return (
-    <div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2">
+    <div className="fixed bottom-4 right-4 z-[110] flex flex-col gap-2">
       {items.map((t) => (
         <div key={t.id} className={`rounded-lg px-4 py-2.5 text-sm text-white shadow-lg ${t.type === 'error' ? 'bg-rose-600' : 'bg-slate-900'}`}>{t.msg}</div>
       ))}

@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import { get, all, run, now, nextCode, logActivity, setting } from './db.js';
 import { startWorkflow, autoCompleteStep } from './workflow.js';
-import { screenCandidate, resumeToText, aiAvailable } from './ai.js';
+import { screenCandidate, resumeToText, imageToText, aiAvailable } from './ai.js';
 import { runAutomations } from './automation.js';
 import { readUpload } from './storage.js';
 
@@ -90,8 +90,7 @@ async function cvText(c) {
   if (c.resume_path) {
     const f = await readUpload(c.resume_path);
     if (!f) throw new Error('CV file not found in the portal');
-    if (/^image\//.test(f.type || '')) throw new Error('CV is a photo – upload a PDF or Word file for the AI Score');
-    const text = (await resumeToText(f.body, f.type)).slice(0, 20000);
+    const text = (/^image\//.test(f.type || '') ? await imageToText(f.body, f.type) : await resumeToText(f.body, f.type)).slice(0, 20000);
     if (text.replace(/\s+/g, '').length < 80) throw new Error('No readable text in the CV (scanned photo?)');
     await run('UPDATE candidates SET resume_text=? WHERE id=?', text, c.id);
     return text;
@@ -160,9 +159,10 @@ export async function aiScoreBatch(max = 5, { ignoreCap = false } = {}) {
   const used = Number(await setting(key, '0'));
   const n = Math.min(max, cap - used);
   if (n <= 0 || !(await aiAvailable())) return 0;
-  // not scored yet (or the AI did not answer more than an hour ago), CV text or file in the portal, and the requirement has a JD
+  // not scored yet (or the AI did not answer more than an hour ago), CV text or file in the portal, requirement past Step 1 (JD, else its details)
   const list = await all(`SELECT c.id FROM candidates c JOIN requirements r ON r.id=c.requirement_id LEFT JOIN jds j ON j.id=r.jd_id
-    WHERE c.ai_score IS NULL AND COALESCE(NULLIF(r.jd_text,''), j.jd_text) IS NOT NULL
+    WHERE c.ai_score IS NULL
+    AND EXISTS (SELECT 1 FROM step_instances s WHERE s.entity_type='requirement' AND s.entity_id=r.id AND s.step_code='S01' AND s.state='done')
     AND (c.resume_path IS NOT NULL OR length(c.resume_text) > 300)
     AND (c.ai_summary IS NULL OR (json_extract(c.ai_summary, '$.error') LIKE 'AI did not answer%' AND json_extract(c.ai_summary, '$.at') < datetime('now', '-1 hour')))
     ORDER BY (c.status IN ('Active','Selected')) DESC, c.id DESC LIMIT ?`, n);

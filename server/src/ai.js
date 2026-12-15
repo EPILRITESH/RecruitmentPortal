@@ -88,6 +88,26 @@ async function callWorkersAI({ system, content, schema }) {
   return parsed.data;
 }
 
+/** Photo of a CV (JPG / PNG) -> text, with Cloudflare's free vision model. */
+export async function imageToText(buffer, mimetype = 'image/jpeg') {
+  if (!workersAI) throw new Error('Reading CV photos needs Cloudflare Workers AI');
+  if (buffer.length > 4e6) throw new Error('CV photo is too big (max 4 MB)');
+  const url = `data:${/^image\//.test(mimetype) ? mimetype : 'image/jpeg'};base64,${buffer.toString('base64')}`;
+  let out;
+  try {
+    out = await workersAI.run('@cf/mistralai/mistral-small-3.1-24b-instruct', {
+      messages: [{ role: 'user', content: [
+        { type: 'text', text: 'This image is a CV / resume. Copy all the text you can read in it, line by line, as plain text. Do not add any comment.' },
+        { type: 'image_url', image_url: { url } },
+      ] }],
+      max_tokens: 2000,
+    });
+  } catch (e) { throw new Error(`Could not read the CV photo: ${e.message}`); }
+  const text = String(out?.response ?? out?.choices?.[0]?.message?.content ?? '').trim();
+  if (text.replace(/\s+/g, '').length < 80) throw new Error('No readable text in the CV photo');
+  return text;
+}
+
 /** Resume file (PDF / Word / text) -> plain text, with Cloudflare's free toMarkdown. Used by the CV-vs-JD AI Score. */
 export async function resumeToText(buffer, mimetype = '') {
   if (/^text\//.test(mimetype)) return buffer.toString('utf8');

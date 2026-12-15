@@ -64,7 +64,6 @@ function AiScoreCell({ row, onDone }) {
       </Modal>}
     </>;
   }
-  if (!row.has_jd && row.has_jd !== undefined) return <span className="text-[11px] text-slate-400" title="The Inward requirement has no JD – add a JD to get the AI Score">No JD</span>;
   if (info.error) return <button onClick={score} title={`${info.error} – click to try again`} className="text-[11px] font-medium text-amber-700 underline">CV issue ⟳</button>;
   return <button onClick={score} className="whitespace-nowrap text-[11px] font-medium text-indigo-700 underline">Get score</button>;
 }
