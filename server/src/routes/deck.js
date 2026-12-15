@@ -47,29 +47,13 @@ r.get('/deck', async (req, res) => {
       if (t === 'hr') push('joined', c, onbCand[x.entity_id]?.joining_date || x.actual_at, null);
     }
   }
-  // Duplicates: only a true double entry is counted once – same mobile, same name, same requirement,
-  // entered on the same day. Re-sending the same person on another day is a new outward entry and counts
-  // (exactly like the Outward sheet). Records themselves are not touched.
-  const first = (n) => String(n || '').toLowerCase().replace(/[^a-z\s]/g, '').trim().split(/\s+/)[0] || '';
-  const pk = Object.fromEntries(cand.map((c) => {
-    const m = String(c.mobile || '').replace(/\D/g, '').slice(-10);
-    if (m.length !== 10) return [c.id, `id:${c.id}`]; // no usable mobile → never merged
-    return [c.id, `${m}|${first(c.name)}|${c.requirement_id || 0}|${String(c.created_at || '').slice(0, 10)}`];
-  }));
-  const firstOf = new Map();
-  for (const e of ev) {
-    const k = `${e.t}|${pk[e.c]}`;
-    const cur = firstOf.get(k);
-    const better = !cur || (e.d && (!cur.d || e.d < cur.d)) || (!e.d && !cur.d && (e.p || '') < (cur.p || ''));
-    if (better) firstOf.set(k, e);
-  }
-  const events = [...firstOf.values()];
-  const duplicates = ev.length - events.length;
+  // Every entry counts – no duplicate merging (each outward row in the sheet is one count)
+  const events = ev;
   const candidates = cand.map((c) => ({ id: c.id, name: c.name, source: c.source, designation: c.designation || '', company: c.company || '' }));
   const requirements = await all(`SELECT id, code, company, designation, status, substr(COALESCE(request_date, created_at),1,10) AS d FROM requirements`);
   const portal = await all(`SELECT platform, posted_date AS d, amount FROM portal_payments`);
   const targets = { ...DEFAULT_TARGETS, ...JSON.parse((await setting('deck_targets', '')) || '{}') };
-  res.json({ events, duplicates, candidates, requirements, portal, targets, today: now().slice(0, 10) }); // India date, not UTC
+  res.json({ events, duplicates: 0, candidates, requirements, portal, targets, today: now().slice(0, 10) }); // India date, not UTC
 });
 
 r.put('/deck/targets', requireRole(), async (req, res) => {
