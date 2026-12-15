@@ -16,7 +16,7 @@ export const DEFAULT_TARGETS = {
 
 // metric → step + result (actual / planned date of that step)
 const STEP_EVENTS = [
-  ['screening', 'S04', "result='Accepted'"],
+  ['screening', 'S04', "1=1"], // every screened candidate (Accepted or Rejected), by Step 4 actual date
   ['interview', 'S07', "result='Came'"],
   ['selection', 'S08', "result='Selected'"],
   ['selection', 'S09', "result='Selected'"], // hold → later selected
