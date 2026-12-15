@@ -137,7 +137,8 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
                 {split ? <>
                   <th rowSpan={2} className="sticky left-0 z-20 w-[84px] min-w-[84px] border-b border-r border-slate-400 bg-[#f1c232] px-2 py-1.5 text-left font-bold uppercase text-slate-900">Unique key</th>
                   <th rowSpan={2} className="sticky left-[84px] z-20 w-[190px] min-w-[190px] border-b border-r border-slate-400 bg-[#f1c232] px-2 py-1.5 text-left font-bold uppercase text-slate-900">Name</th>
-                  <th rowSpan={2} title="Candidate CV vs the requirement's JD (Work India / Apna Job / LinkedIn)" className="sticky left-[274px] z-20 w-[78px] min-w-[78px] border-b border-r-2 border-slate-400 border-r-slate-600 bg-[#b4a7d6] px-2 py-1.5 text-center font-bold uppercase text-slate-900">AI score</th>
+                  <th rowSpan={2} title="Candidate CV vs the requirement's JD (or its details when there is no JD)" className="sticky left-[274px] z-20 w-[78px] min-w-[78px] border-b border-r-2 border-slate-400 border-r-slate-600 bg-[#b4a7d6] px-2 py-1.5 text-center font-bold uppercase text-slate-900">AI score</th>
+                  <th rowSpan={2} title="When this outward entry was added" className="min-w-[118px] whitespace-nowrap border-b border-r border-slate-400 bg-[#9fc5e8] px-2 py-1.5 text-left font-bold uppercase text-slate-900">Timestamp</th>
                 </> : <th rowSpan={2} className="sticky left-0 z-20 min-w-[220px] border-b border-r border-slate-400 bg-[#f1c232] px-2 py-1.5 text-left font-bold uppercase text-slate-900">Unique key / Name</th>}
                 {data.steps.map((s) => (
                   <th key={s.code} colSpan={4} className="border-b border-l-2 border-slate-400 border-l-slate-600 bg-[#6aa84f] px-2 py-1.5 text-left font-bold text-slate-950">
@@ -159,6 +160,7 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
                       <div className="max-w-[180px] truncate text-[11px] text-slate-500">{[row.designation, row.source, row.status].filter(Boolean).join(' · ')}</div>
                     </td>
                     <td className="sticky left-[274px] z-[5] w-[78px] border-b border-r-2 border-slate-300 border-r-slate-600 bg-[#f4f1fb] px-2 py-1.5 text-center"><AiScoreCell row={row} onDone={reload} /></td>
+                    <td className="whitespace-nowrap border-b border-r border-slate-300 bg-[#f3f8fd] px-2 py-1.5 tabular-nums text-slate-700" title={row.created_at}>{row.created_at ? fmtDate(row.created_at) : '—'}</td>
                   </> : <td className="sticky left-0 z-[5] border-b border-r border-slate-300 bg-white px-2 py-1.5">
                     <Link className="link font-semibold" to={LINK[data.entity_type] + row.id}>{row.code}</Link>
                     <div className="max-w-[210px] truncate font-medium text-slate-800">{row.name}</div>
