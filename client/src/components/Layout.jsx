@@ -1,22 +1,22 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, ListChecks, LifeBuoy, ClipboardList, Siren, Users, UserCheck, Bot, Settings, BookOpen, LogOut, Menu, X, Wallet, FileSpreadsheet, HandCoins,
+  LayoutDashboard, LifeBuoy, ClipboardList, Siren, Users, UserCheck, Bot, Settings, BookOpen, LogOut, Menu, X, Wallet, FileSpreadsheet, HandCoins,
 } from 'lucide-react';
 import { api, auth, ROLE_LABEL } from '../api';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/looker', label: 'Looker', icon: ListChecks, badge: 'tasks' },
-  { to: '/rescue', label: 'Rescue Board', icon: Siren, badge: 'rescue' },
-  { to: '/rescue-v2', label: 'Rescue Board V2', icon: LifeBuoy, badge: 'rescue' },
   { section: 'Recruitment' },
-  { to: '/requirements', label: 'Inward – Requirements', icon: ClipboardList },
-  { to: '/candidates', label: 'Outward – Candidates', icon: Users },
+  { to: '/requirements', label: 'Inward', icon: ClipboardList },
+  { to: '/candidates', label: 'Outward', icon: Users },
   { to: '/interview-forms', label: 'Interview Forms', icon: FileSpreadsheet },
-  { to: '/onboarding', label: 'Onboarding', icon: UserCheck },
   { to: '/portal-payments', label: 'Portal Payment', icon: Wallet },
   { to: '/placement-payments', label: 'Placement Payment', icon: HandCoins },
+  { to: '/rescue-recruitment', label: 'Rescue Board Recruitment', icon: LifeBuoy, badge: 'rescue_recruit' },
+  { section: 'Onboarding' },
+  { to: '/onboarding', label: 'Onboarding', icon: UserCheck },
+  { to: '/rescue-onboarding', label: 'Rescue Board Onboarding', icon: Siren, badge: 'rescue_onb' },
   { section: 'Intelligence' },
   { to: '/ai', label: 'AI Agents', icon: Bot },
   { section: 'Help' },
@@ -33,7 +33,7 @@ export default function Layout() {
 
   useEffect(() => {
     setOpen(false);
-    api('/tasks/summary').then((s) => setCounts((c) => ({ ...c, tasks: s.overdue + s.today, overdue: s.overdue, rescue: s.rescue }))).catch(() => {});
+    api('/tasks/summary').then((s) => setCounts((c) => ({ ...c, tasks: s.overdue + s.today, overdue: s.overdue, rescue: s.rescue, rescue_recruit: s.rescue_recruit, rescue_onb: s.rescue_onb }))).catch(() => {});
   }, [loc.pathname]);
 
   const logout = () => { auth.clear(); nav('/login'); };
@@ -58,9 +58,9 @@ export default function Layout() {
           <NavLink key={n.to} to={n.to} end={n.end}
             className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${isActive ? 'bg-side-active font-medium text-white' : 'hover:bg-side-hover hover:text-white'}`}>
             <n.icon className="h-4 w-4 shrink-0" />
-            <span className="flex-1 truncate">{n.label}</span>
+            <span className="flex-1 leading-tight">{n.label}</span>
             {n.badge && counts[n.badge] > 0 && (
-              <span className={`rounded-full px-1.5 text-[11px] font-semibold ${n.badge === 'rescue' ? 'bg-rose-500 text-white' : 'bg-indigo-500 text-white'}`}>{counts[n.badge]}</span>
+              <span className={`rounded-full px-1.5 text-[11px] font-semibold ${n.badge.startsWith('rescue') ? 'bg-rose-500 text-white' : 'bg-indigo-500 text-white'}`}>{counts[n.badge]}</span>
             )}
           </NavLink>
         ))}

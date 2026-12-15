@@ -4,7 +4,7 @@ import { all, get, run, now, logActivity } from '../db.js';
 import { requireAuth, requireRole } from '../auth.js';
 import { autoCompleteStep, completeStep, httpError } from '../workflow.js';
 import { EVENTS, RECIPIENTS, afterManualSend } from '../automation.js';
-import { createCandidate, autoScreen } from '../candidates.js';
+import { createCandidate, autoScreen, aiScoreCV, aiScoreBatch } from '../candidates.js';
 
 const r = Router();
 r.use(requireAuth);
@@ -163,6 +163,17 @@ r.post('/candidates/:id/screen', async (req, res) => {
   const out = await autoScreen(Number(req.params.id), req.user);
   if (!out) throw httpError(404, 'Candidate not found');
   res.json(out);
+});
+
+// AI Score: CV (Google Drive link) vs the requirement's JD – one candidate, or a few unscored ones (admin)
+r.post('/candidates/:id/ai-score', async (req, res) => {
+  const out = await aiScoreCV(Number(req.params.id), req.user);
+  if (!out) throw httpError(404, 'Candidate not found');
+  res.json(out);
+});
+r.post('/candidates-ai-score/batch', async (req, res) => {
+  if (req.user?.role !== 'admin') throw httpError(403, 'Admin only');
+  res.json({ scored: await aiScoreBatch(Math.min(Number(req.body?.limit) || 5, 10)) });
 });
 
 export default r;

@@ -24,6 +24,13 @@ r.get('/tasks', async (req, res) => {
   const { scope = 'mine', when = 'due', stage, q, from, to } = req.query;
   res.json(await listTasks({ user: req.user, scope, when, stage, q, from, to }));
 });
+async function rescueCounts(user, today) {
+  const scope = ['admin', 'pc'].includes(user?.role) ? 'all' : 'mine';
+  const late = (await listTasks({ user, scope, when: 'all' })).filter((t) => String(t.planned_at).slice(0, 10) < today);
+  const rescue_recruit = late.filter((t) => t.stage === 'inward' || t.stage === 'outward').length;
+  const rescue_onb = late.filter((t) => t.stage === 'onboarding').length;
+  return { rescue: rescue_recruit + rescue_onb, rescue_recruit, rescue_onb };
+}
 r.get('/tasks/summary', async (req, res) => {
   const mine = await listTasks({ user: req.user, scope: 'mine', when: 'all' });
   const nowS = now();
@@ -32,8 +39,9 @@ r.get('/tasks/summary', async (req, res) => {
     overdue: mine.filter((t) => t.planned_at < nowS).length,
     today: mine.filter((t) => t.planned_at >= nowS && t.planned_at <= endToday).length,
     upcoming: mine.filter((t) => t.planned_at > endToday).length,
-    // whole team: steps on the Rescue Board (planned date passed, still not done)
-    rescue: (await get(`SELECT COUNT(*) AS n FROM step_instances WHERE state='pending' AND substr(planned_at,1,10) < ?`, nowS.slice(0, 10))).n,
+    // menu badges of the two Rescue Boards: late steps (planned date passed, still not done), counted from the
+    // same rows the board shows when it opens (admin / PC = whole team, everyone else = own steps)
+    ...(await rescueCounts(req.user, nowS.slice(0, 10))),
   });
 });
 r.post('/tasks/:id/complete', async (req, res) => {

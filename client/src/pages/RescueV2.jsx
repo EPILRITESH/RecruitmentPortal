@@ -18,6 +18,11 @@ const daysLate = (p) => Math.round((Date.parse(today()) - Date.parse(String(p).s
 const STAGE_LABEL = { inward: 'Inward', outward: 'Outward', onboarding: 'Onboarding' };
 const GRID_TITLE = { inward: 'Inward FMS Rescue', outward: 'Outward FMS Rescue', onboarding: 'Onboarding FMS Rescue' };
 const DEFAULT_TAB = { pc: 'pc', hr: 'onboarding', ea: 'onboarding', accounts: 'onboarding', recruiter: 'outward' };
+// two boards in the menu: Recruitment (Inward, Outward, PC Step 3 / 14) and Onboarding
+const BOARDS = {
+  recruitment: { title: 'Rescue Board – Recruitment', tabs: ['inward', 'outward', 'pc'], stages: ['inward', 'outward'], pcSteps: 'Step 3 / 14' },
+  onboarding: { title: 'Rescue Board – Onboarding', tabs: ['onboarding'], stages: ['onboarding'] },
+};
 const SHOW = [
   { value: '', label: 'All pending' },
   { value: 'late', label: 'Late only (Rescue)' },
@@ -32,12 +37,14 @@ function withRescue(t) {
   return { ...t, name: t.title, late, delay_days: late ? daysLate(t.planned_at) : 0, follow_due: late && !!next && next.slice(0, 10) <= today() };
 }
 
-export default function RescueV2() {
+export default function RescueV2({ board: boardKey = 'recruitment' }) {
+  const board = BOARDS[boardKey];
+  const TABS = STAGES.filter((x) => board.tabs.includes(x.value));
   const role = auth.user?.role;
   const isAdmin = role === 'admin';
   const canFollow = isAdmin || role === 'pc';
   const [params, setParams] = useSearchParams();
-  const tab = STAGES.some((x) => x.value === params.get('tab')) ? params.get('tab') : (DEFAULT_TAB[role] || 'inward');
+  const tab = board.tabs.includes(params.get('tab')) ? params.get('tab') : board.tabs.includes(DEFAULT_TAB[role]) ? DEFAULT_TAB[role] : board.tabs[board.tabs[0] === 'inward' ? 1 : 0];
   const setTab = (v) => setParams({ tab: v }, { replace: true });
   const [scope, setScope] = useState(isAdmin || role === 'pc' ? 'all' : 'mine');
   const [range, setRange] = useState('today');
@@ -66,11 +73,14 @@ export default function RescueV2() {
 
   const all = (data || []).map(withRescue);
   const followDue = all.filter((t) => t.follow_due).length;
-  const stageRows = (stage) => (stage === 'pc' ? all.filter((t) => t.doer_role === 'pc') : all.filter((t) => t.stage === stage));
+  // PC tab = PC verification steps of this board's stages only
+  const stageRows = (stage) => (stage === 'pc' ? all.filter((t) => t.doer_role === 'pc' && board.stages.includes(t.stage)) : all.filter((t) => t.stage === stage));
   // late counts come from the same rows as the tab total, so Late can never be more than the total
   // (PC tab = only PC verification steps, like its table)
   const lateOf = (stage) => stageRows(stage).filter((t) => t.late);
   const gridBlocks = (k) => (rescue?.[k] || []).map((b) => ({ ...b, items: tab === 'pc' ? b.items.filter((x) => x.doer_role === 'pc') : b.items })).filter((b) => b.items.length);
+  // late total of this board = the red count next to it in the menu (PC steps are already inside Inward / Outward)
+  const boardLate = board.stages.reduce((n, st) => n + lateOf(st).length, 0);
   const pass = (t) => (!f.key || t.record_code === f.key) && (!f.step || t.step_code === f.step)
     && (!f.pcStage || t.stage === f.pcStage)
     && (f.show !== 'late' || t.late) && (f.show !== 'due' || t.follow_due) && (f.show !== 'none' || (t.late && !t.follow1_at));
@@ -140,7 +150,7 @@ export default function RescueV2() {
       { label: 'Planned', render: planned },
     ],
   };
-  const TITLE = { inward: 'Rescue V2 – Inward FMS', outward: 'Rescue V2 – Outward FMS', onboarding: 'Rescue V2 – Onboarding FMS', pc: 'Rescue V2 – PC Verification (Step 3 / 14 / 27)' };
+  const TITLE = { inward: 'Rescue – Inward FMS', outward: 'Rescue – Outward FMS', onboarding: 'Rescue – Onboarding FMS', pc: `Rescue – PC Verification (${board.pcSteps || 'Step 27'})` };
   const STRIPES = { onboarding: ['bg-white', 'bg-[#c8e6c9]'], pc: ['bg-white', 'bg-[#c8e6c9]'] };
 
   const stat = (label, value, tone, onClick) => (
@@ -159,14 +169,15 @@ export default function RescueV2() {
       </>}
     </div>
   );
-  const counts = Object.fromEntries(STAGES.map((x) => [x.value, { all: stageRows(x.value).length, late: lateOf(x.value).length }]));
-  const gridStages = tab === 'pc' ? ['inward', 'outward', 'onboarding'] : [tab];
+  const counts = Object.fromEntries(TABS.map((x) => [x.value, { all: stageRows(x.value).length, late: lateOf(x.value).length }]));
+  const gridStages = tab === 'pc' ? board.stages : [tab];
 
   return (
     <div className="-mx-4 -my-6 min-h-full bg-[#eeeeee] px-4 py-6 sm:-mx-6 sm:px-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Rescue Board V2</h1>
+          <h1 className="text-xl font-semibold text-slate-900">{board.title}</h1>
+          {data && rescue && <p className="mb-1 text-sm font-semibold text-rose-700">{boardLate} late step{boardLate === 1 ? '' : 's'} on this board (same as the red count in the menu){board.pcSteps ? ' – PC tab steps are part of Inward / Outward, not extra' : ''}</p>}
           <p className="max-w-3xl text-sm text-slate-500">Looker + Rescue Board together: every pending step with “Click here” to update it, its delay, and PC follow-ups.
             A step is late once its planned date has passed. PC sets Follow-1, then Follow-2 if it is still not done. Red = follow-up date reached.</p>
         </div>
@@ -178,12 +189,12 @@ export default function RescueV2() {
       </div>
 
       <div className="mb-6 flex gap-0 overflow-x-auto border-b-2 border-[#2e7d32]">
-        {STAGES.map((x) => (
+        {TABS.map((x) => (
           <button key={x.value} onClick={() => changeTab(x.value)}
             className={`-mb-0.5 flex items-center gap-2 whitespace-nowrap rounded-t-md border-2 border-b-0 px-5 py-2.5 text-sm font-bold uppercase tracking-wide transition ${tab === x.value ? 'border-[#2e7d32] bg-[#4caf50] text-slate-950' : 'border-transparent text-slate-600 hover:bg-white/70'}`}>
             {x.label}
             {data && <span className={`rounded-full px-2 py-0.5 text-[11px] ${tab === x.value ? 'bg-white/80 text-slate-900' : 'bg-slate-300 text-slate-700'}`}>{counts[x.value].all}</span>}
-            {rescue && counts[x.value].late > 0 && <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] text-white" title="Late (Rescue)">{counts[x.value].late}</span>}
+            {rescue && counts[x.value].late > 0 && <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] text-white" title={x.value === 'pc' ? 'Late PC steps – already counted in Inward / Outward' : 'Late (Rescue)'}>{counts[x.value].late}</span>}
           </button>
         ))}
       </div>
@@ -200,7 +211,7 @@ export default function RescueV2() {
         <FmsTable title={TITLE[tab]} rows={rows} stripes={STRIPES[tab] || ['bg-[#fff2cc]', 'bg-[#b2ebf2]']} actionLabel="Update" action={action} select={select}
           filters={<>
             <YellowSelect value={f.show} onChange={setK('show')} placeholder="All pending" options={SHOW.slice(1)} />
-            {tab === 'pc' && <YellowSelect value={f.pcStage} onChange={setK('pcStage')} placeholder="All stages" options={[{ value: 'inward', label: 'Inward (Step 3)' }, { value: 'outward', label: 'Outward (Step 14)' }, { value: 'onboarding', label: 'Onboarding (Step 27)' }]} />}
+            {tab === 'pc' && <YellowSelect value={f.pcStage} onChange={setK('pcStage')} placeholder="All stages" options={[{ value: 'inward', label: 'Inward (Step 3)' }, { value: 'outward', label: 'Outward (Step 14)' }]} />}
             <YellowSelect value={f.step} onChange={(v) => { setPicked(new Set()); setK('step')(v); }} placeholder="Step Code" options={steps} />
             <YellowSelect value={f.key} onChange={setK('key')} placeholder="Unique Key" options={keys} />
             {dateFilter}

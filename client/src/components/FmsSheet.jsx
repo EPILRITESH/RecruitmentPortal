@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fmtDate } from '../api';
-import { useApi, Tabs, Spinner, Empty, Select } from './ui';
+import { fmtDate, api } from '../api';
+import { useApi, Tabs, Spinner, Empty, Select, Modal, Button, Badge, toast } from './ui';
 import { TaskModal, FLOW_STATUS } from './workflow';
 import { useMasters } from './forms';
 
@@ -18,6 +18,44 @@ const STATUS_CELL = {
 };
 // results that mean "hold" get the sheet's yellow
 const isHold = (r) => /hold/i.test(r || '');
+
+// AI Score (Outward): candidate CV vs the Inward requirement's JD – only for the job portals
+const AI_SOURCES = ['WORK INDIA', 'APNA JOB', 'LINKEDIN'];
+const scoreTone = (n) => (n >= 70 ? 'bg-emerald-600 text-white' : n >= 45 ? 'bg-amber-400 text-slate-900' : 'bg-rose-600 text-white');
+const parseJson = (x) => { try { return x ? JSON.parse(x) : {}; } catch { return {}; } };
+
+function AiScoreCell({ row, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
+  const info = parseJson(row.ai_summary);
+  if (!AI_SOURCES.includes(String(row.source || '').toUpperCase().trim())) return <span className="text-slate-300" title="AI Score is only for Work India / Apna Job / LinkedIn candidates">—</span>;
+  const score = async () => {
+    setBusy(true);
+    try {
+      const r = await api(`/candidates/${row.id}/ai-score`, { method: 'POST' });
+      if (r.error) toast(r.error, 'error'); else toast(`${row.code}: AI Score ${r.score} (${r.verdict})`);
+      onDone();
+    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  };
+  if (busy) return <span className="text-[11px] text-slate-500">Scoring…</span>;
+  if (row.ai_score != null) {
+    return <>
+      <button onClick={() => setShow(true)} title="See why" className={`min-w-[2.25rem] rounded-full px-2 py-0.5 text-[12px] font-bold tabular-nums ${scoreTone(row.ai_score)}`}>{row.ai_score}</button>
+      {show && <Modal open title={`AI Score ${row.ai_score}/100 – ${row.name}`} onClose={() => setShow(false)}
+        footer={<><Button variant="secondary" onClick={() => { setShow(false); score(); }}>Score again</Button><Button onClick={() => setShow(false)}>Close</Button></>}>
+        <div className="space-y-3 text-sm">
+          <div className="flex flex-wrap gap-2"><Badge color={row.ai_score >= 70 ? 'green' : row.ai_score >= 45 ? 'amber' : 'red'}>{info.verdict || '—'}</Badge>
+            <Badge>CV vs {info.jd || 'JD'}</Badge>{info.at && <Badge>Scored {fmtDate(info.at)}</Badge>}</div>
+          {info.summary && <p className="text-slate-700">{info.summary}</p>}
+          {!!info.strengths?.length && <div><div className="font-semibold text-emerald-700">Matches</div><ul className="list-disc pl-5 text-slate-700">{info.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+          {!!info.gaps?.length && <div><div className="font-semibold text-rose-700">Gaps</div><ul className="list-disc pl-5 text-slate-700">{info.gaps.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+        </div>
+      </Modal>}
+    </>;
+  }
+  if (info.error) return <button onClick={score} title={`${info.error} – click to try again`} className="text-[11px] font-medium text-amber-700 underline">CV issue ⟳</button>;
+  return <button onClick={score} className="whitespace-nowrap text-[11px] font-medium text-indigo-700 underline">Get score</button>;
+}
 
 export function SheetLegend() {
   return (
@@ -66,6 +104,7 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
     setTask({ ...c, step_code: s.code, step_name: s.full, short_name: s.name, options: s.options, fields: s.fields, no: s.no, title: row.name, record_code: row.code, designation: row.designation, company: row.company });
   };
   const rows = data?.rows || [];
+  const split = stage === 'outward'; // Outward: Unique key | Name | AI score as separate columns
 
   return (
     <>
@@ -84,7 +123,11 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
           <table className="border-separate border-spacing-0 text-[12px]">
             <thead className="sticky top-0 z-10">
               <tr>
-                <th rowSpan={2} className="sticky left-0 z-20 min-w-[220px] border-b border-r border-slate-400 bg-[#f1c232] px-2 py-1.5 text-left font-bold uppercase text-slate-900">Unique key / Name</th>
+                {split ? <>
+                  <th rowSpan={2} className="sticky left-0 z-20 w-[84px] min-w-[84px] border-b border-r border-slate-400 bg-[#f1c232] px-2 py-1.5 text-left font-bold uppercase text-slate-900">Unique key</th>
+                  <th rowSpan={2} className="sticky left-[84px] z-20 w-[190px] min-w-[190px] border-b border-r border-slate-400 bg-[#f1c232] px-2 py-1.5 text-left font-bold uppercase text-slate-900">Name</th>
+                  <th rowSpan={2} title="Candidate CV vs the requirement's JD (Work India / Apna Job / LinkedIn)" className="sticky left-[274px] z-20 w-[78px] min-w-[78px] border-b border-r-2 border-slate-400 border-r-slate-600 bg-[#b4a7d6] px-2 py-1.5 text-center font-bold uppercase text-slate-900">AI score</th>
+                </> : <th rowSpan={2} className="sticky left-0 z-20 min-w-[220px] border-b border-r border-slate-400 bg-[#f1c232] px-2 py-1.5 text-left font-bold uppercase text-slate-900">Unique key / Name</th>}
                 {data.steps.map((s) => (
                   <th key={s.code} colSpan={4} className="border-b border-l-2 border-slate-400 border-l-slate-600 bg-[#6aa84f] px-2 py-1.5 text-left font-bold text-slate-950">
                     <span className="mr-1 rounded bg-[#f1c232] px-1">Step {s.no}</span>{s.full}
@@ -98,11 +141,18 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className="hover:bg-sky-50/50">
-                  <td className="sticky left-0 z-[5] border-b border-r border-slate-300 bg-white px-2 py-1.5">
+                  {split ? <>
+                    <td className="sticky left-0 z-[5] w-[84px] border-b border-r border-slate-300 bg-white px-2 py-1.5"><Link className="link font-semibold" to={LINK[data.entity_type] + row.id}>{row.code}</Link></td>
+                    <td className="sticky left-[84px] z-[5] w-[190px] border-b border-r border-slate-300 bg-white px-2 py-1.5">
+                      <div className="max-w-[180px] truncate font-medium text-slate-800" title={row.name}>{row.name}</div>
+                      <div className="max-w-[180px] truncate text-[11px] text-slate-500">{[row.designation, row.source, row.status].filter(Boolean).join(' · ')}</div>
+                    </td>
+                    <td className="sticky left-[274px] z-[5] w-[78px] border-b border-r-2 border-slate-300 border-r-slate-600 bg-[#f4f1fb] px-2 py-1.5 text-center"><AiScoreCell row={row} onDone={reload} /></td>
+                  </> : <td className="sticky left-0 z-[5] border-b border-r border-slate-300 bg-white px-2 py-1.5">
                     <Link className="link font-semibold" to={LINK[data.entity_type] + row.id}>{row.code}</Link>
                     <div className="max-w-[210px] truncate font-medium text-slate-800">{row.name}</div>
                     <div className="max-w-[210px] truncate text-[11px] text-slate-500">{[row.designation !== row.name ? row.designation : null, row.source, row.status].filter(Boolean).join(' · ')}</div>
-                  </td>
+                  </td>}
                   {data.steps.map((s) => <Cells key={s.code} f={row.flow[s.code]} onOpen={() => open(row, s)} />)}
                 </tr>
               ))}

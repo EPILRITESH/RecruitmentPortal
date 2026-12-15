@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, useEffect, useRef } from 'react';
+import { Fragment, useMemo, useState, useEffect, useRef, createContext, useContext } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList, ResponsiveContainer, Tooltip } from 'recharts';
 import { ChevronDown, Settings2, LayoutDashboard, Users, UserCheck, Briefcase, HeartHandshake, Wallet, CalendarDays, Copy } from 'lucide-react';
@@ -30,9 +30,16 @@ const GROUPS = [
   { title: 'Payments', icon: Wallet, color: '#f9ab00', pages: [['9', 'Agency payment summary', '']] },
 ];
 const PAGE_NO = { '7a': '7-A', '7b': '7-B', '8a': '8-A' };
+const pageTitle = (k) => {
+  const [, l, tag] = GROUPS.flatMap((g) => g.pages).find((x) => x[0] === k) || [];
+  return l ? `${l}${tag === 'Actual' ? ' · Actual date' : tag === 'Planned' ? ' · Planned date' : ''}` : '';
+};
 
-const C = { outward: '#1a73e8', screening: '#12b5cb', interview: '#e52592', selection: '#e8710a', retained: '#f9ab00' };
-const PLAN = '#f0739a';
+const C = { outward: '#2563eb', screening: '#06b6d4', interview: '#db2777', selection: '#f97316', retained: '#eab308' };
+// planned-target cells (soft pink) and the page title shown in the deck header
+const PLAN = { background: '#fde7ef', color: '#9d174d' };
+const DeckPage = createContext({ no: '', title: '' });
+const KPI_COLORS = ['#2563eb', '#0891b2', '#7c3aed', '#db2777', '#f97316', '#16a34a', '#eab308'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const n0 = (v) => Number(v || 0).toLocaleString('en-US');
 const money = (v) => (v ? Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '-');
@@ -63,23 +70,24 @@ function heat(v, max, hex, min = 0.1) {
   const [r, g, b] = rgb(hex);
   return { background: `rgba(${r},${g},${b},${a.toFixed(2)})`, color: a > 0.6 ? '#fff' : undefined };
 }
-const greenHeat = (v, max) => heat(v, max, '#34a853', 0.25);
-const blueHeat = (v, max) => heat(v, max, '#1a73e8', 0.12);
+const greenHeat = (v, max) => heat(v, max, '#10b981', 0.2);
+const blueHeat = (v, max) => heat(v, max, '#3b82f6', 0.12);
 
 // ---------------------------------------------------------------- frame
 function Logo() {
   return (
-    <div className="flex h-[58px] w-[148px] shrink-0 items-center justify-center border border-[#555] bg-[#e6d8b8] px-1.5">
-      <img src="/eminent-logo.png" alt="Eminent Paper Industries LLP" className="max-h-[52px] max-w-full mix-blend-multiply" />
+    <div className="flex h-[54px] w-[138px] shrink-0 items-center justify-center rounded-xl bg-[#f3ead6] px-1.5 shadow-lg shadow-black/20 ring-1 ring-white/40">
+      <img src="/eminent-logo.png" alt="Eminent Paper Industries LLP" className="max-h-[48px] max-w-full mix-blend-multiply" />
     </div>
   );
 }
-const TONE = { cyan: 'bg-[#b6ecf5]', orange: 'bg-[#ff8f00]', amber: 'bg-[#ffc107]' };
+const TONE = { cyan: '#22d3ee', orange: '#fb923c', amber: '#fbbf24' }; // accent dot of each filter
 function FilterBox({ label, value, options, onChange, tone = 'cyan' }) {
   return (
-    <label className={`relative flex h-[26px] min-w-[120px] max-w-[160px] flex-1 items-center border border-[#444]/40 px-2 text-[9px] font-medium uppercase text-slate-900 shadow-sm ${TONE[tone]}`}>
-      <span className="truncate pr-3">{value ? options.find((o) => (o.value ?? o) === value)?.label ?? value : label}</span>
-      <ChevronDown className="absolute right-1 h-3 w-3" />
+    <label className={`relative flex h-9 min-w-[130px] max-w-[190px] flex-1 cursor-pointer items-center gap-2 rounded-lg px-3 text-[11px] font-medium uppercase tracking-wide shadow-sm ring-1 transition ${value ? 'bg-white text-slate-900 ring-white' : 'bg-white/10 text-white ring-white/25 hover:bg-white/20'}`}>
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: TONE[tone] }} />
+      <span className="truncate pr-4">{value ? options.find((o) => (o.value ?? o) === value)?.label ?? value : label}</span>
+      <ChevronDown className="absolute right-2 h-3.5 w-3.5 opacity-70" />
       <select className="absolute inset-0 cursor-pointer opacity-0" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{label}</option>
         {options.map((o) => <option key={o.value ?? o} value={o.value ?? o}>{o.label ?? o}</option>)}
@@ -137,12 +145,13 @@ function DateRange({ value, onChange, today }) {
     setPicking(null); onChange({ from: a, to: b }); setOpen(false);
   };
   return (
-    <div ref={ref} className="relative min-w-[150px] max-w-[170px] flex-1">
-      <button onClick={() => setOpen(!open)} className={`flex h-[26px] w-full items-center justify-between border border-[#444]/40 px-2 text-[9px] text-slate-900 shadow-sm ${TONE.cyan}`}>
-        <span className="truncate">{value.from || value.to ? `${value.from ? fmt(value.from) : '…'} - ${value.to ? fmt(value.to) : '…'}` : 'Select date range'}</span><ChevronDown className="h-3 w-3 shrink-0" />
+    <div ref={ref} className="relative min-w-[190px] max-w-[230px] flex-1">
+      <button onClick={() => setOpen(!open)} className={`flex h-9 w-full items-center gap-2 rounded-lg px-3 text-[11px] font-medium shadow-sm ring-1 transition ${value.from || value.to ? 'bg-white text-slate-900 ring-white' : 'bg-white/10 text-white ring-white/25 hover:bg-white/20'}`}>
+        <CalendarDays className="h-3.5 w-3.5 shrink-0 opacity-70" />
+        <span className="flex-1 truncate text-left">{value.from || value.to ? `${value.from ? fmt(value.from) : '…'} - ${value.to ? fmt(value.to) : '…'}` : 'Select date range'}</span><ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
       </button>
       {open && (
-        <div className="absolute right-0 z-30 mt-1 w-72 rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-xl">
+        <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700 shadow-2xl">
           <div className="mb-3 flex flex-wrap gap-1">{presets.map(([l, f, to]) => (
             <button key={l} className={`rounded-full border px-2 py-0.5 ${value.from === f && value.to === to ? 'border-[#1a73e8] bg-sky-50 text-[#1a73e8]' : 'border-slate-200 hover:bg-slate-50'}`}
               onClick={() => { onChange({ from: f, to }); setPicking(null); setOpen(false); }}>{l}</button>
@@ -155,31 +164,47 @@ function DateRange({ value, onChange, today }) {
   );
 }
 function Canvas({ filters, children }) {
+  const pg = useContext(DeckPage);
   return (
-    <div className="mx-auto w-full max-w-[900px] bg-white shadow-[0_1px_4px_rgba(0,0,0,.25)]">
-      <div className="flex min-h-[78px] flex-wrap items-center gap-3 bg-[#666] px-2 py-2">
+    <div className="mx-auto w-full max-w-[1120px] overflow-hidden rounded-2xl bg-white shadow-xl shadow-slate-300/50 ring-1 ring-slate-200">
+      <div className="relative flex flex-wrap items-center gap-4 bg-gradient-to-r from-[#0b2a20] via-[#12432f] to-[#1d6b45] px-5 py-4">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-emerald-400/10 blur-2xl" />
         <Logo />
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-3 pr-2">{filters}</div>
+        <div className="min-w-[180px] flex-1">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300/90">Recruitment Deck · 2026{pg.no ? ` · Page ${pg.no}` : ''}</div>
+          <div className="mt-0.5 text-lg font-semibold leading-tight text-white">{pg.title}</div>
+        </div>
+        {filters && <div className="relative flex flex-wrap items-center justify-end gap-2">{filters}</div>}
       </div>
-      <div className="px-4 pb-10 pt-4 sm:px-6">{children}</div>
+      <div className="bg-gradient-to-b from-slate-50/80 to-white px-4 pb-10 pt-6 sm:px-7">{children}</div>
     </div>
   );
 }
 function Kpis({ items }) {
   return (
-    <div className="mb-6 flex flex-wrap justify-center gap-3">
-      {items.map(([l, v]) => (
-        <div key={l} className="min-w-[78px] flex-1 rounded-xl bg-[#81c784] px-2 py-1 text-center shadow-sm" style={{ maxWidth: 150 }}>
-          <div className="truncate text-[9px] text-slate-800">{l}</div>
-          <div className="text-[17px] leading-tight text-slate-900">{n0(v)}</div>
-        </div>
-      ))}
+    <div className="mb-7 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))' }}>
+      {items.map(([l, v], i) => {
+        const col = KPI_COLORS[i % KPI_COLORS.length];
+        return (
+          <div key={l} className="group relative overflow-hidden rounded-xl bg-white px-4 pb-3 pt-4 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md">
+            <div className="absolute inset-x-0 top-0 h-1" style={{ background: `linear-gradient(90deg, ${col}, ${col}66)` }} />
+            <div className="absolute -right-6 -top-6 h-16 w-16 rounded-full opacity-[0.07]" style={{ background: col }} />
+            <div className="truncate text-[10.5px] font-semibold uppercase tracking-wide text-slate-500" title={l}>{l}</div>
+            <div className="mt-1 text-[26px] font-bold leading-none tabular-nums text-slate-900">{n0(v)}</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
-const Title = ({ children, className = '' }) => <div className={`mb-1 text-[11px] font-bold text-black ${className}`}>{children}</div>;
-const th = 'border-b border-slate-300 px-1.5 py-1 text-[9.5px] font-bold leading-tight text-black';
-const td = 'border-b border-black/70 px-1.5 py-[3px] text-[10px]';
+const Title = ({ children, className = '' }) => (
+  <div className={`mb-2.5 flex items-center gap-2 text-[12.5px] font-semibold tracking-wide text-slate-800 ${className}`}>
+    <span className="h-4 w-1 rounded-full bg-gradient-to-b from-emerald-500 to-teal-600" />{children}
+  </div>
+);
+const th = 'border-b border-slate-200 bg-slate-50 px-2 py-2 text-[10px] font-semibold uppercase leading-tight tracking-wide text-slate-500';
+const td = 'border-b border-slate-100 px-2 py-1.5 text-[11.5px] tabular-nums text-slate-700';
+const box = 'rounded-xl bg-white ring-1 ring-slate-200';
 
 // ---------------------------------------------------------------- data helpers
 function useDeck(data, f) {
@@ -233,9 +258,9 @@ function PlanTable({ title, mode, cols, evs, range, by, targets, pcts = [], heat
   return (
     <div className="mb-8">
       <Title>{title}</Title>
-      <div className="max-h-[260px] overflow-auto">
-        <table className="w-full border-collapse">
-          <thead className="sticky top-0 bg-[#e0e0e0]">
+      <div className={`max-h-[280px] overflow-auto ${box}`}>
+        <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
+          <thead className="sticky top-0 z-[1]">
             <tr>
               {mode === 'week' ? <><th className={th}>WEEK NO.</th><th className={th}>WEEK RANGE</th></> : <><th className={th}>MO. NO.</th><th className={th}>MONTH</th></>}
               {cols.map(([m, pl, al]) => <Fragment key={m}><th className={`${th} text-right`}>{pl}</th><th className={`${th} text-right`}>{al}</th></Fragment>)}
@@ -246,11 +271,11 @@ function PlanTable({ title, mode, cols, evs, range, by, targets, pcts = [], heat
             {rows.map(({ p, v }) => (
               <tr key={p.key || p}>
                 {mode === 'week' ? <><td className={`${td} whitespace-nowrap text-center`}>{p.label}</td><td className={`${td} whitespace-nowrap text-center`}>{ddmmyy(p.start)} to {ddmmyy(p.end)}</td></>
-                  : <><td className={`${td} text-center`}>{+p.slice(5, 7)}</td><td className={`${td} text-center`}>{mLabel(p)}</td></>}
+                  : <><td className={`${td} text-center`}>{+p.slice(5, 7)}</td><td className={`${td} whitespace-nowrap text-center`}>{mLabel(p)}</td></>}
                 {cols.map(([m]) => {
                   const a = v[m] || 0;
-                  const st = heatActual ? greenHeat(a, max[m]) : a >= planOf(m) && a > 0 ? { background: '#34a853', color: '#fff' } : a > 0 ? { background: '#b7e1c1' } : {};
-                  return <Fragment key={m}><td className={`${td} text-right`} style={{ background: PLAN }}>{planOf(m)}</td><td className={`${td} text-right`} style={st}>{a}</td></Fragment>;
+                  const st = heatActual ? greenHeat(a, max[m]) : a >= planOf(m) && a > 0 ? { background: '#10b981', color: '#fff', fontWeight: 600 } : a > 0 ? { background: '#d1fae5', color: '#065f46' } : {};
+                  return <Fragment key={m}><td className={`${td} text-right`} style={PLAN}>{planOf(m)}</td><td className={`${td} text-right`} style={st}>{a}</td></Fragment>;
                 })}
                 {pcts.map(([a, b, l]) => <td key={l} className={`${td} text-right`}>{pct(ratio(v[a] || 0, v[b] || 0))}</td>)}
               </tr>
@@ -275,15 +300,15 @@ function NameList({ title, head, rows }) {
   return (
     <div>
       <Title>{title}</Title>
-      <div className="max-h-[260px] overflow-auto">
-        <table className="w-full border-collapse">
-          <thead className="sticky top-0 bg-white"><tr><th className={`${th} text-left font-normal`}>{head}</th><th className={`${th} w-14 text-right font-normal`}>NO.</th></tr></thead>
+      <div className={`max-h-[280px] overflow-auto ${box}`}>
+        <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
+          <thead className="sticky top-0 z-[1]"><tr><th className={`${th} text-left font-normal`}>{head}</th><th className={`${th} w-14 text-right font-normal`}>NO.</th></tr></thead>
           <tbody>{rows.map(([n, c]) => (
-            <tr key={n}><td className={`${td} border-black/30 py-1 uppercase`}>{n}</td><td className={`${td} border-black/30 border-l text-right`} style={blueHeat(c, max)}>{c}</td></tr>
+            <tr key={n}><td className={`${td} py-1 uppercase`}>{n}</td><td className={`${td} border-l text-right`} style={blueHeat(c, max)}>{c}</td></tr>
           ))}</tbody>
         </table>
       </div>
-      <div className="flex border-y border-black px-1.5 py-1 text-[10px] font-bold"><span className="flex-1">Grand total</span><span>{n0(total)}</span></div>
+      <div className="mt-1.5 flex items-center rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-700"><span className="flex-1">Grand total</span><span className="tabular-nums">{n0(total)}</span></div>
     </div>
   );
 }
@@ -317,36 +342,35 @@ function Page1({ data, desigs }) {
     <Canvas filters={<><FilterBox label="DESIGNATION" value={f.designation} options={desigs} onChange={(v) => setF({ ...f, designation: v })} /><DateRange value={r} today={data.today} onChange={(v) => setF({ ...f, range: v })} /></>}>
       <Kpis items={[['Inward', reqs.filter((x) => inRange(x.d, r)).length], ['Inward Pending', reqs.filter((x) => x.status === 'Open').length], ['Outward', k.outward], ['Screening', k.screening], ['Interview', k.interview], ['No. Selection', k.selection], ['No. Retained', k.retained]]} />
       <Title>Recruitment Status (Actual Date)</Title>
-      <div className="mb-1 flex flex-wrap gap-3 text-[9px]">{Object.entries(names).map(([x, l]) => <span key={x} className="flex items-center gap-1"><span className="h-2.5 w-2.5" style={{ background: C[x] }} />{l}</span>)}</div>
-      <div className="h-[230px]">
+      <div className="mb-2 flex flex-wrap gap-2 text-[10.5px]">{Object.entries(names).map(([x, l]) => <span key={x} className="flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 font-medium text-slate-600 shadow-sm ring-1 ring-slate-200"><span className="h-2 w-2 rounded-full" style={{ background: C[x] }} />{l}</span>)}</div>
+      <div className={`h-[270px] px-2 pt-2 ${box}`}>
         <ResponsiveContainer>
-          <BarChart data={chart} margin={{ top: 14, right: 4, left: -18, bottom: 0 }} barCategoryGap="18%">
-            <CartesianGrid vertical={false} stroke="#eee" />
-            <XAxis dataKey="m" tick={{ fontSize: 8 }} tickLine={false} />
-            <YAxis tick={{ fontSize: 8 }} axisLine={false} tickLine={false} />
-            <Tooltip wrapperStyle={{ fontSize: 11 }} />
+          <BarChart data={chart} margin={{ top: 18, right: 8, left: -14, bottom: 0 }} barCategoryGap="20%" barGap={2}>
+            <CartesianGrid vertical={false} stroke="#eef2f7" strokeDasharray="4 4" />
+            <XAxis dataKey="m" tick={{ fontSize: 10, fill: '#64748b' }} tickLine={false} axisLine={{ stroke: '#e2e8f0' }} />
+            <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+            <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ fontSize: 12, borderRadius: 12, border: '1px solid #e2e8f0', boxShadow: '0 10px 25px -5px rgba(0,0,0,.1)' }} />
             {Object.keys(C).map((x) => (
-              <Bar key={x} dataKey={x} name={names[x]} fill={C[x]} isAnimationActive={false}>
-                <LabelList dataKey={x} position="top" style={{ fontSize: 7.5, fill: C[x] }} />
+              <Bar key={x} dataKey={x} name={names[x]} fill={C[x]} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                <LabelList dataKey={x} position="top" style={{ fontSize: 8.5, fill: C[x], fontWeight: 600 }} />
               </Bar>
             ))}
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div className="text-center text-[8px] text-slate-500">Month</div>
-      <div className="mt-8 grid gap-6 md:grid-cols-[38%_1fr]">
+            <div className="mt-8 grid gap-6 md:grid-cols-[38%_1fr]">
         <div><Title>Recruitment Funnel (Actual Date)</Title><Funnel k={k} names={names} /></div>
         <div>
           <Title>PENDING INWARD LIST (As On Now)</Title>
-          <div className="max-h-[290px] overflow-auto">
-            <table className="w-full border-collapse">
-              <thead className="sticky top-0 bg-[#fbc02d]"><tr><th className={`${th} text-left`}>COMPANY ▲</th><th className={`${th} text-left`}>DESIGNATION</th><th className={`${th} w-10 text-right`}>COUNT</th></tr></thead>
+          <div className={`max-h-[300px] overflow-auto ${box}`}>
+            <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
+              <thead className="sticky top-0 z-[1]"><tr><th className={`${th} text-left`}>COMPANY ▲</th><th className={`${th} text-left`}>DESIGNATION</th><th className={`${th} w-10 text-right`}>COUNT</th></tr></thead>
               <tbody>{pendRows.map(([key, c]) => { const [co, de] = key.split('||'); return (
-                <tr key={key}><td className={`${td} border-black/30 uppercase`}>{co}</td><td className={`${td} border-black/30 uppercase`}>{de}</td><td className={`${td} border-black/30 text-right text-white`} style={{ background: '#1a73e8' }}>{c}</td></tr>
+                <tr key={key}><td className={`${td} uppercase`}>{co}</td><td className={`${td} uppercase`}>{de}</td><td className={`${td} text-right`}><span className="inline-flex min-w-[26px] justify-center rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-semibold text-white">{c}</span></td></tr>
               ); })}</tbody>
             </table>
           </div>
-          <div className="mt-3 flex justify-end gap-14 px-1.5 text-[10px] font-bold"><span>Grand total</span><span>{pendRows.reduce((s, x) => s + x[1], 0)}</span></div>
+          <div className="mt-2 flex items-center justify-end gap-6 rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-700"><span>Grand total</span><span className="tabular-nums">{pendRows.reduce((s, x) => s + x[1], 0)}</span></div>
         </div>
       </div>
     </Canvas>
@@ -356,24 +380,24 @@ function Page1({ data, desigs }) {
 function Funnel({ k, names }) {
   const keys = Object.keys(C);
   const top = k.outward || 1;
-  const W = 120, H = 46;
-  const w = keys.map((x) => Math.max(2, (k[x] / top) * W));
   return (
-    <div className="flex">
-      <svg width={W} height={H * keys.length} className="shrink-0">
-        {keys.map((x, i) => {
-          const a = w[i], b = w[i + 1] ?? Math.max(1, w[i] * 0.6);
-          return <polygon key={x} fill={C[x]} points={`${(W - a) / 2},${i * H} ${(W + a) / 2},${i * H} ${(W + b) / 2},${(i + 1) * H} ${(W - b) / 2},${(i + 1) * H}`} />;
-        })}
-      </svg>
-      <div className="relative ml-2 flex-1">
-        {keys.map((x, i) => (
-          <div key={x} className="absolute left-0 flex items-center" style={{ top: i * H + 6 }}>
-            <span className="-ml-2 mr-0 w-6 border-t border-dashed border-slate-400" />
-            <span className="px-1 text-[8.5px] leading-tight" style={{ background: C[x], color: '#111' }}>{Math.round((k[x] / top) * 100)}% ({n0(k[x])})<br />{names[x]}</span>
+    <div className={`space-y-2.5 p-4 ${box}`}>
+      {keys.map((x, i) => {
+        const share = (k[x] / top) * 100;
+        const prev = i ? k[keys[i - 1]] : null;
+        return (
+          <div key={x}>
+            <div className="mb-1 flex items-baseline justify-between gap-2 text-[11px]">
+              <span className="font-medium text-slate-600">{names[x]}</span>
+              <span className="tabular-nums"><b className="text-[13px] text-slate-900">{n0(k[x])}</b> <span className="text-slate-400">· {Math.round(share)}%</span></span>
+            </div>
+            <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full" style={{ width: `${Math.max(2, share)}%`, background: `linear-gradient(90deg, ${C[x]}, ${C[x]}aa)` }} />
+            </div>
+            {prev != null && <div className="mt-0.5 text-right text-[10px] text-slate-400">{prev ? `${Math.round((k[x] / prev) * 100)}% of ${names[keys[i - 1]].replace(/^No\. (of )?/, '')}` : ''}</div>}
           </div>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
@@ -495,11 +519,11 @@ function WeeklyPortal({ data }) {
     </>}>
       <div className="h-6" />
       <Title>WEEKLY PORTAL SUMMARY</Title>
-      <div className="max-h-[560px] overflow-auto">
-        <table className="w-full border-collapse">
-          <thead className="sticky top-0 bg-[#ff8f00]"><tr><th className={th}>WEEK</th><th className={`${th} text-left`}>METRIC</th>{sources.map((s) => <th key={s} className={`${th} text-left`}>{s}</th>)}</tr></thead>
+      <div className={`max-h-[560px] overflow-auto ${box}`}>
+        <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
+          <thead className="sticky top-0 z-[1]"><tr><th className={th}>WEEK</th><th className={`${th} text-left`}>METRIC</th>{sources.map((s) => <th key={s} className={`${th} text-left`}>{s}</th>)}</tr></thead>
           <tbody>{rows.map((x) => (
-            <tr key={x.w + x.m} style={x.w === cur ? { background: '#fff3e0' } : x.w > cur ? { background: '#f5f5f5', color: '#777' } : undefined}><td className={`${td} border-black/40 whitespace-nowrap text-center`} title={`${ddmmyy(info[x.w].start)} to ${ddmmyy(info[x.w].end)}`}>{label(x.w)}{x.w === cur ? ' ●' : ''}</td><td className={`${td} border-black/40 whitespace-nowrap`}>{x.l}</td>{sources.map((s) => <td key={s} className={`${td} border-black/40`}>{x.v[s] || 0}</td>)}</tr>
+            <tr key={x.w + x.m} style={x.w === cur ? { background: '#ecfdf5' } : x.w > cur ? { background: '#f8fafc', color: '#94a3b8' } : undefined}><td className={`${td} whitespace-nowrap text-center`} title={`${ddmmyy(info[x.w].start)} to ${ddmmyy(info[x.w].end)}`}>{label(x.w)}{x.w === cur ? ' ●' : ''}</td><td className={`${td} whitespace-nowrap`}>{x.l}</td>{sources.map((s) => <td key={s} className={`${td}`}>{x.v[s] || 0}</td>)}</tr>
           ))}</tbody>
         </table>
       </div>
@@ -521,13 +545,13 @@ function AgencyTable({ title, rows, withMonth }) {
   return (
     <div className="mb-10">
       <Title>{title}</Title>
-      <div className="border border-black">
-        <div className="max-h-[300px] overflow-auto">
-          <table className="w-full border-collapse">
-            <thead className="sticky top-0 bg-[#fbbc04]"><tr><th className={th}>#</th>{withMonth && <th className={th}>MONTH</th>}<th className={`${th} text-left`}>CANDIDATE FROM</th>{AG_COLS.map(([k, l]) => <th key={k} className={`${th} text-right`}>{l}</th>)}</tr></thead>
+      <div className={`overflow-hidden ${box}`}>
+        <div className="max-h-[320px] overflow-auto">
+          <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
+            <thead className="sticky top-0 z-[1]"><tr><th className={th}>#</th>{withMonth && <th className={th}>MONTH</th>}<th className={`${th} text-left`}>CANDIDATE FROM</th>{AG_COLS.map(([k, l]) => <th key={k} className={`${th} text-right`}>{l}</th>)}</tr></thead>
             <tbody>{rows.map((x, i) => (
-              <tr key={i}><td className={`${td} border-black/20`}>{i + 1}.</td>{withMonth && <td className={`${td} border-black/20 text-center`}>{mLabel(x.month)}</td>}<td className={`${td} border-black/20`}>{x.source}</td>
-                {AG_COLS.map(([k, , col]) => <td key={k} className={`${td} border-black/20 text-right`} style={heat(Math.abs(x[k]) || 0, max[k], col, 0.12)}>{show(k, x[k])}</td>)}</tr>
+              <tr key={i}><td className={`${td}`}>{i + 1}.</td>{withMonth && <td className={`${td} whitespace-nowrap text-center`}>{mLabel(x.month)}</td>}<td className={`${td}`}>{x.source}</td>
+                {AG_COLS.map(([k, , col]) => <td key={k} className={`${td} text-right`} style={heat(Math.abs(x[k]) || 0, max[k], col, 0.12)}>{show(k, x[k])}</td>)}</tr>
             ))}</tbody>
             <tfoot className="sticky bottom-0 bg-white"><tr className="font-bold">
               <td className={`${th} border-t border-slate-300`} colSpan={withMonth ? 3 : 2}><span className="pl-10">Grand total</span></td>
@@ -579,16 +603,16 @@ function RetentionNames({ data }) {
     <Canvas>
       <div className="h-2" />
       <div className="mb-2 text-center text-[11px] font-bold">Month wise Retention Report</div>
-      <div className="max-h-[560px] overflow-auto border border-black/60">
-        <table className="w-full border-collapse">
-          <thead className="sticky top-0 bg-white">
-            <tr><th colSpan={months.length + 1} className="bg-[#fbbc04] px-2 py-1 text-right text-[10px] font-bold">Month / Record Count</th></tr>
+      <div className={`max-h-[560px] overflow-auto ${box}`}>
+        <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
+          <thead className="sticky top-0 z-[1]">
+            <tr><th colSpan={months.length + 1} className="bg-slate-100 px-2 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wide text-slate-500">Month / Record Count</th></tr>
             <tr><th className={`${th} text-left font-normal`}>NAME</th>{months.map((m) => <th key={m} className={`${th} text-right font-normal`}>{mLabel(m, '.')}</th>)}</tr>
           </thead>
           <tbody>{rows.map(([n, v]) => (
-            <tr key={n}><td className={`${td} max-w-[120px] truncate border-black/20 border-r`}>{n}</td>{months.map((m) => <td key={m} className={`${td} border-black/20 text-right`} style={v[m] ? { background: '#eef3fd', color: '#e8590c' } : {}}>{v[m] || 0}</td>)}</tr>
+            <tr key={n}><td className={`${td} max-w-[120px] truncate border-r`}>{n}</td>{months.map((m) => <td key={m} className={`${td} text-right`} style={v[m] ? { background: '#eff6ff', color: '#1d4ed8', fontWeight: 600 } : { color: '#cbd5e1' }}>{v[m] || 0}</td>)}</tr>
           ))}</tbody>
-          <tfoot><tr className="font-bold"><td className={`${th} border-t border-black`}>Grand total</td>{months.map((m) => <td key={m} className={`${th} border-t border-black text-right`}>{ret.filter((e) => mKey(e.d) === m).length}</td>)}</tr></tfoot>
+          <tfoot><tr className="font-bold"><td className={`${th} border-t border-slate-300`}>Grand total</td>{months.map((m) => <td key={m} className={`${th} border-t border-slate-300 text-right`}>{ret.filter((e) => mKey(e.d) === m).length}</td>)}</tr></tfoot>
         </table>
       </div>
     </Canvas>
@@ -606,11 +630,11 @@ function RetentionMonthNames({ data }) {
     <Canvas>
       <div className="h-6" />
       <Title>MONTHWISE RETATION WITH NAMES</Title>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead className="bg-[#ff8f00]"><tr><th className={th} />{months.map((m) => <th key={m} className={`${th} text-left`}>{mLabel(m)}</th>)}</tr></thead>
+      <div className={`overflow-x-auto ${box}`}>
+        <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
+          <thead><tr><th className={th} />{months.map((m) => <th key={m} className={`${th} text-left`}>{mLabel(m)}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => (
-            <tr key={i}><td className={`${td} border-black/30`}>{i + 1}.</td>{r.map((x, j) => <td key={j} className={`${td} border-black/30 align-top`}>{x}</td>)}</tr>
+            <tr key={i}><td className={`${td}`}>{i + 1}.</td>{r.map((x, j) => <td key={j} className={`${td} align-top`}>{x}</td>)}</tr>
           ))}</tbody>
         </table>
       </div>
@@ -642,27 +666,27 @@ function PaymentSummary({ data }) {
     </>}>
       <div className="h-6" />
       <Title>MONTHWISE PLACEMENT AGENCY - PAYMENT SUMMARY</Title>
-      <div className="overflow-x-auto border border-black">
-        <table className="w-full border-collapse">
+      <div className={`overflow-x-auto ${box}`}>
+        <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
           <thead>
             <tr><th colSpan={plats.length + 3} className="px-2 pt-1 text-right text-[13px] font-semibold">Platform / Payment</th></tr>
             <tr>
-              <th className={`${th} border-b border-black text-left font-normal`}>Month No</th><th className={`${th} border-b border-black border-r text-left font-normal`}>Month</th>
-              {plats.map((p) => <th key={p} className={`${th} border-b border-black border-r border-r-slate-200 text-right font-normal`}>{p}</th>)}
-              <th className={`${th} border-b border-l border-black text-right`}>Grand total</th>
+              <th className={`${th} border-b border-slate-200 text-left font-normal`}>Month No</th><th className={`${th} border-b border-slate-200 border-r text-left font-normal`}>Month</th>
+              {plats.map((p) => <th key={p} className={`${th} border-b border-slate-200 border-r border-r-slate-200 text-right font-normal`}>{p}</th>)}
+              <th className={`${th} border-b border-l border-slate-200 text-right`}>Grand total</th>
             </tr>
           </thead>
           <tbody>{months.map((m) => (
             <tr key={m}>
-              <td className={`${td} border-black/30`}>{+m.slice(5)}</td><td className={`${td} border-black/30 border-r border-r-black`}>{mLabel(m, '.')}</td>
-              {plats.map((p) => <td key={p} className={`${td} border-black/30 border-r border-r-slate-200 text-right`} style={blueHeat(cell(m, p), max)}>{money(cell(m, p))}</td>)}
-              <td className={`${td} border-black/30 border-l border-l-black text-right font-bold`}>{money(rowT(m))}</td>
+              <td className={`${td}`}>{+m.slice(5)}</td><td className={`${td} whitespace-nowrap border-r border-r-slate-200`}>{mLabel(m, '.')}</td>
+              {plats.map((p) => <td key={p} className={`${td} border-r border-r-slate-200 text-right`} style={blueHeat(cell(m, p), max)}>{money(cell(m, p))}</td>)}
+              <td className={`${td} border-l border-l-slate-200 text-right font-bold`}>{money(rowT(m))}</td>
             </tr>
           ))}</tbody>
           <tfoot><tr className="font-bold">
-            <td className={`${th} border-t-2 border-black`} colSpan={2}>Grand total</td>
-            {plats.map((p) => <td key={p} className={`${th} border-t-2 border-black text-right`}>{money(colT(p))}</td>)}
-            <td className={`${th} border-t-2 border-l border-black text-right`}>{money(plats.reduce((s, p) => s + colT(p), 0))}</td>
+            <td className={`${th} border-t-2 border-slate-300`} colSpan={2}>Grand total</td>
+            {plats.map((p) => <td key={p} className={`${th} border-t-2 border-slate-300 text-right`}>{money(colT(p))}</td>)}
+            <td className={`${th} border-t-2 border-l border-slate-300 text-right`}>{money(plats.reduce((s, p) => s + colT(p), 0))}</td>
           </tr></tfoot>
         </table>
       </div>
@@ -698,7 +722,7 @@ export default function Deck() {
   const P = { 1: Page1, 2: (p) => <OutwardPlan {...p} by="d" />, 3: OutwardCandidates, 4: (p) => <OutwardPlan {...p} by="p" />, 5: OnboardPlan, 6: OnboardCandidates,
     '7a': WeeklyPortal, '7b': AgencyPerf, 8: RetentionNames, '8a': RetentionMonthNames, 9: PaymentSummary }[page];
   return (
-    <div className="-mx-4 -my-6 flex min-h-screen flex-col bg-[#eeeeee] sm:-mx-6 lg:flex-row">
+    <div className="-mx-4 -my-6 flex min-h-screen flex-col bg-gradient-to-br from-slate-100 via-slate-50 to-emerald-50/60 sm:-mx-6 lg:flex-row">
       <aside className="shrink-0 border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:overflow-y-auto lg:border-b-0 lg:border-r">
         <div className="border-b border-slate-100 px-4 pb-3 pt-4">
           <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Looker deck</div>
@@ -719,10 +743,10 @@ export default function Deck() {
                   const on = page === k;
                   return (
                     <button key={k} onClick={() => setParams({ page: k }, { replace: true })}
-                      className={`group flex shrink-0 items-center gap-2.5 rounded-lg border px-2 py-1.5 text-left transition lg:shrink ${on ? 'border-transparent bg-[#e8f0fe] shadow-sm' : 'border-transparent hover:border-slate-200 hover:bg-slate-50'}`}>
+                      className={`group flex shrink-0 items-center gap-2.5 rounded-xl border px-2 py-1.5 text-left transition lg:shrink ${on ? 'border-emerald-200 bg-emerald-50 shadow-sm' : 'border-transparent hover:border-slate-200 hover:bg-slate-50'}`}>
                       <span className="flex h-6 min-w-[28px] items-center justify-center rounded-md px-1 text-[10px] font-bold text-white" style={{ background: on ? g.color : '#cbd5e1' }}>{PAGE_NO[k] || k}</span>
                       <span className="min-w-0">
-                        <span className={`block truncate text-[12px] ${on ? 'font-semibold text-[#0b57d0]' : 'font-medium text-slate-700'}`}>{l}</span>
+                        <span className={`block truncate text-[12px] ${on ? 'font-semibold text-emerald-800' : 'font-medium text-slate-700'}`}>{l}</span>
                         {tag && <span className="block text-[10px] text-slate-400">{tag === 'Planned' ? 'Planned date' : tag === 'Actual' ? 'Actual date' : tag}</span>}
                       </span>
                     </button>
@@ -741,7 +765,7 @@ export default function Deck() {
         )}
       </aside>
       <main className="min-w-0 flex-1 overflow-x-auto p-3 sm:p-6">
-        {!data ? <Spinner /> : <P key={page} data={data} desigs={desigs} />}
+        {!data ? <Spinner /> : <DeckPage.Provider value={{ no: PAGE_NO[page] || page, title: pageTitle(page) }}><P key={page} data={data} desigs={desigs} /></DeckPage.Provider>}
       </main>
       {targets && data && <TargetsModal targets={data.targets} onClose={() => setTargets(false)} onSaved={reload} />}
     </div>

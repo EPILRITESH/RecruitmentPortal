@@ -88,6 +88,19 @@ async function callWorkersAI({ system, content, schema }) {
   return parsed.data;
 }
 
+/** Resume file (PDF / Word / text) -> plain text, with Cloudflare's free toMarkdown. Used by the CV-vs-JD AI Score. */
+export async function resumeToText(buffer, mimetype = '') {
+  if (/^text\//.test(mimetype)) return buffer.toString('utf8');
+  if (!workersAI) throw new Error('Reading CV files needs Cloudflare Workers AI');
+  const isPdf = /pdf/.test(mimetype) || buffer.subarray(0, 4).toString() === '%PDF';
+  const isWord = /word|officedocument|msword|rtf|opendocument/.test(mimetype) || buffer.subarray(0, 2).toString() === 'PK';
+  if (!isPdf && !isWord) throw new Error(`CV file type not supported (${mimetype || 'unknown'}) – PDF or Word needed`);
+  const out = await workersAI.toMarkdown({ name: isPdf ? 'resume.pdf' : 'resume.docx', blob: new Blob([buffer], { type: isPdf ? 'application/pdf' : mimetype || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }) });
+  const r = Array.isArray(out) ? out[0] : out;
+  if (r?.format === 'error' || !r?.data) throw new Error(`Could not read the CV${r?.error ? `: ${r.error}` : ''}`);
+  return r.data.replace(/## Metadata[\s\S]*?## Contents/, '').trim();
+}
+
 /** One entry point for every agent */
 async function callModel(args) {
   return (await provider()) === 'workers' ? callWorkersAI(args) : callClaude(args);

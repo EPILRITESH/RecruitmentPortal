@@ -38,7 +38,9 @@ export default function App() {
           <Route path="/looker" element={<Looker />} />
           <Route path="/tasks" element={<Navigate to="/looker" replace />} />
           <Route path="/rescue" element={<Rescue />} />
-          <Route path="/rescue-v2" element={<RescueV2 />} />
+          <Route path="/rescue-v2" element={<Navigate to="/rescue-recruitment" replace />} />
+          <Route path="/rescue-recruitment" element={<RescueV2 key="recruitment" board="recruitment" />} />
+          <Route path="/rescue-onboarding" element={<RescueV2 key="onboarding" board="onboarding" />} />
           <Route path="/jd" element={<Navigate to="/requirements?view=jd" replace />} />
           <Route path="/requirements" element={<Requirements />} />
           <Route path="/requirements/:id" element={<RequirementDetail />} />

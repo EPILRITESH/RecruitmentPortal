@@ -156,6 +156,9 @@ export async function runHourly() {
   }
   log.reminders = due.length;
 
+  // AI Score: a few portal candidates' CVs against the JD every hour (daily cap = setting ai_score_daily)
+  try { log.ai_score = await (await import('./candidates.js')).aiScoreBatch(5); } catch (e) { log.ai_score_error = e.message; }
+
   // 2) daily digest once a day at ~9 AM IST
   const today = now().slice(0, 10);
   if (h >= 9 && (await setting('last_digest_date', '')) !== today) {
