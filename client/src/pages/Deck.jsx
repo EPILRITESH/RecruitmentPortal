@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState, useEffect, useRef, createContext, useContext } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList, ResponsiveContainer, Tooltip } from 'recharts';
-import { ChevronDown, Settings2, LayoutDashboard, Users, UserCheck, Briefcase, HeartHandshake, Wallet, CalendarDays, Copy } from 'lucide-react';
+import { ChevronDown, ChevronRight, Settings2, LayoutDashboard, Users, UserCheck, Briefcase, HeartHandshake, Wallet, CalendarDays, CheckCircle2, Clock3, LogOut, ShieldCheck, Mic, BadgeCheck, RefreshCw, Target, BarChart3, ListFilter, Filter, Table2, TrendingUp, ClipboardList, GraduationCap, UserPlus, Star, Search, MessagesSquare, IndianRupee } from 'lucide-react';
 import { api, auth } from '../api';
 import { useApi, Spinner, Modal, Button, toast } from '../components/ui';
 
@@ -37,7 +37,7 @@ const pageTitle = (k) => {
 
 const C = { outward: '#2563eb', screening: '#06b6d4', interview: '#db2777', selection: '#f97316', retained: '#eab308' };
 // planned-target cells (soft pink) and the page title shown in the deck header
-const PLAN = { background: '#fde7ef', color: '#9d174d' };
+const PLAN = { background: '#f9b4cd', color: '#831843', fontWeight: 600 };
 const DeckPage = createContext({ no: '', title: '' });
 const KPI_COLORS = ['#2563eb', '#0891b2', '#7c3aed', '#db2777', '#f97316', '#16a34a', '#eab308'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -75,19 +75,17 @@ const blueHeat = (v, max) => heat(v, max, '#3b82f6', 0.12);
 
 // ---------------------------------------------------------------- frame
 function Logo() {
-  return (
-    <div className="flex h-[54px] w-[138px] shrink-0 items-center justify-center rounded-xl bg-[#f3ead6] px-1.5 shadow-lg shadow-black/20 ring-1 ring-white/40">
-      <img src="/eminent-logo.png" alt="Eminent Paper Industries LLP" className="max-h-[48px] max-w-full mix-blend-multiply" />
-    </div>
-  );
+  return <img src="/eminent-logo.png" alt="Eminent Paper Industries LLP" className="h-14 w-auto max-w-[190px] object-contain mix-blend-multiply" />;
 }
 const TONE = { cyan: '#22d3ee', orange: '#fb923c', amber: '#fbbf24' }; // accent dot of each filter
-function FilterBox({ label, value, options, onChange, tone = 'cyan' }) {
+const filterIcon = (label) => (/WEEK|MONTH/i.test(label) ? CalendarDays : /DESIGNATION/i.test(label) ? Target : ListFilter);
+function FilterBox({ label, value, options, onChange }) {
+  const Icon = filterIcon(label);
   return (
-    <label className={`relative flex h-9 min-w-[130px] max-w-[190px] flex-1 cursor-pointer items-center gap-2 rounded-lg px-3 text-[11px] font-medium uppercase tracking-wide shadow-sm ring-1 transition ${value ? 'bg-white text-slate-900 ring-white' : 'bg-white/10 text-white ring-white/25 hover:bg-white/20'}`}>
-      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: TONE[tone] }} />
-      <span className="truncate pr-4">{value ? options.find((o) => (o.value ?? o) === value)?.label ?? value : label}</span>
-      <ChevronDown className="absolute right-2 h-3.5 w-3.5 opacity-70" />
+    <label className={`relative flex h-10 min-w-[140px] max-w-[210px] flex-1 cursor-pointer items-center gap-2 rounded-xl bg-white px-3 text-[11.5px] font-semibold uppercase tracking-wide text-slate-800 shadow-md shadow-black/10 ring-2 transition hover:shadow-lg ${value ? 'ring-emerald-300' : 'ring-transparent'}`}>
+      <Icon className="h-4 w-4 shrink-0 text-slate-600" />
+      <span className="truncate pr-5">{value ? options.find((o) => (o.value ?? o) === value)?.label ?? value : label}</span>
+      <ChevronDown className="absolute right-2.5 h-4 w-4 text-slate-500" />
       <select className="absolute inset-0 cursor-pointer opacity-0" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{label}</option>
         {options.map((o) => <option key={o.value ?? o} value={o.value ?? o}>{o.label ?? o}</option>)}
@@ -145,10 +143,10 @@ function DateRange({ value, onChange, today }) {
     setPicking(null); onChange({ from: a, to: b }); setOpen(false);
   };
   return (
-    <div ref={ref} className="relative min-w-[190px] max-w-[230px] flex-1">
-      <button onClick={() => setOpen(!open)} className={`flex h-9 w-full items-center gap-2 rounded-lg px-3 text-[11px] font-medium shadow-sm ring-1 transition ${value.from || value.to ? 'bg-white text-slate-900 ring-white' : 'bg-white/10 text-white ring-white/25 hover:bg-white/20'}`}>
-        <CalendarDays className="h-3.5 w-3.5 shrink-0 opacity-70" />
-        <span className="flex-1 truncate text-left">{value.from || value.to ? `${value.from ? fmt(value.from) : '…'} - ${value.to ? fmt(value.to) : '…'}` : 'Select date range'}</span><ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
+    <div ref={ref} className="relative min-w-[200px] max-w-[250px] flex-1">
+      <button onClick={() => setOpen(!open)} className={`flex h-10 w-full items-center gap-2 rounded-xl bg-white px-3 text-[11.5px] font-semibold text-slate-800 shadow-md shadow-black/10 ring-2 transition hover:shadow-lg ${value.from || value.to ? 'ring-emerald-300' : 'ring-transparent'}`}>
+        <CalendarDays className="h-4 w-4 shrink-0 text-slate-600" />
+        <span className="flex-1 truncate text-left">{value.from || value.to ? `${value.from ? fmt(value.from) : '…'} - ${value.to ? fmt(value.to) : '…'}` : 'Select date range'}</span><ChevronDown className="h-4 w-4 shrink-0 text-slate-500" />
       </button>
       {open && (
         <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700 shadow-2xl">
@@ -163,48 +161,83 @@ function DateRange({ value, onChange, today }) {
     </div>
   );
 }
-function Canvas({ filters, children }) {
+function Canvas({ filters, children, boxed }) {
   const pg = useContext(DeckPage);
   return (
-    <div className="mx-auto w-full max-w-[1120px] overflow-hidden rounded-2xl bg-white shadow-xl shadow-slate-300/50 ring-1 ring-slate-200">
-      <div className="relative flex flex-wrap items-center gap-4 bg-gradient-to-r from-[#0b2a20] via-[#12432f] to-[#1d6b45] px-5 py-4">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-emerald-400/10 blur-2xl" />
-        <Logo />
-        <div className="min-w-[180px] flex-1">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300/90">Recruitment Deck · 2026{pg.no ? ` · Page ${pg.no}` : ''}</div>
-          <div className="mt-0.5 text-lg font-semibold leading-tight text-white">{pg.title}</div>
+    <div className="mx-auto w-full max-w-[1240px]">
+      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-r from-[#0d4a2f] via-[#14653f] to-[#1f8a4c] px-6 pb-7 pt-5 shadow-xl shadow-emerald-900/20">
+        {/* soft curves like a Power BI banner */}
+        <svg className="pointer-events-none absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 1200 160">
+          <path d="M0 150 C 300 90 600 170 1200 60 L1200 160 L0 160 Z" fill="#ffffff" opacity="0.06" />
+          <path d="M520 0 C 700 80 900 40 1200 120 L1200 0 Z" fill="#4ade80" opacity="0.18" />
+        </svg>
+        <div className="relative flex flex-wrap items-center gap-x-5 gap-y-4">
+          <div className="flex min-w-[240px] flex-1 items-center gap-4">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25"><Users className="h-8 w-8 text-white" /></span>
+            <div className="min-w-0">
+              <div className="text-[26px] font-bold leading-tight tracking-tight text-white">Recruitment Dashboard</div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-emerald-50/90">
+                <span>Talent Today</span><span className="h-1 w-1 rounded-full bg-emerald-200" /><span>Growth Tomorrow</span>
+                {pg.title && <span className="ml-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-white ring-1 ring-white/20">{pg.no ? `Page ${pg.no} · ` : ''}{pg.title}</span>}
+              </div>
+            </div>
+          </div>
+          {filters && <div className="flex flex-wrap items-center justify-end gap-2.5">{filters}</div>}
+          <div className="hidden h-11 items-center border-l border-white/25 pl-5 xl:flex"><BarChart3 className="h-8 w-8 text-white" /></div>
         </div>
-        {filters && <div className="relative flex flex-wrap items-center justify-end gap-2">{filters}</div>}
       </div>
-      <div className="bg-gradient-to-b from-slate-50/80 to-white px-4 pb-10 pt-6 sm:px-7">{children}</div>
+      <div className="px-1 pb-10 pt-6">{boxed ? <div className={card}>{children}</div> : children}</div>
     </div>
   );
 }
+// KPI tiles: pastel gradient, icon, big number and a wave – icon / colour picked from the label
+const KPI_STYLE = [
+  [/pending/i, Clock3, '#2563eb', '#dbeafe'], [/inward/i, Users, '#16a34a', '#dcfce7'], [/week/i, CalendarDays, '#16a34a', '#dcfce7'],
+  [/outward/i, LogOut, '#c026d3', '#fae8ff'], [/screening/i, ShieldCheck, '#059669', '#d1fae5'], [/interview/i, MessagesSquare, '#ea580c', '#ffedd5'],
+  [/selection|selected/i, BadgeCheck, '#2563eb', '#dbeafe'], [/retain|retention/i, RefreshCw, '#0891b2', '#cffafe'], [/training/i, GraduationCap, '#7c3aed', '#ede9fe'],
+  [/orientation|hr/i, UserPlus, '#db2777', '#fce7f3'], [/joined|joining/i, Star, '#f59e0b', '#fef3c7'], [/payment|amount|₹/i, IndianRupee, '#16a34a', '#dcfce7'],
+];
 function Kpis({ items }) {
   return (
-    <div className="mb-7 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))' }}>
+    <div className="mb-6 grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${items.length > 5 ? 116 : 190}px, 1fr))` }}>
       {items.map(([l, v], i) => {
-        const col = KPI_COLORS[i % KPI_COLORS.length];
+        const [, Icon, col, bg] = KPI_STYLE.find(([re]) => re.test(l)) || [null, BarChart3, KPI_COLORS[i % KPI_COLORS.length], '#f1f5f9'];
         return (
-          <div key={l} className="group relative overflow-hidden rounded-xl bg-white px-4 pb-3 pt-4 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md">
-            <div className="absolute inset-x-0 top-0 h-1" style={{ background: `linear-gradient(90deg, ${col}, ${col}66)` }} />
-            <div className="absolute -right-6 -top-6 h-16 w-16 rounded-full opacity-[0.07]" style={{ background: col }} />
-            <div className="truncate text-[10.5px] font-semibold uppercase tracking-wide text-slate-500" title={l}>{l}</div>
-            <div className="mt-1 text-[26px] font-bold leading-none tabular-nums text-slate-900">{n0(v)}</div>
+          <div key={l} className="relative overflow-hidden rounded-2xl px-4 pb-6 pt-4 text-center shadow-[0_8px_24px_-10px_rgba(15,23,42,0.25)] ring-1 ring-white transition hover:-translate-y-0.5"
+            style={{ background: `linear-gradient(160deg, #ffffff 0%, ${bg} 100%)` }}>
+            <Icon className="mx-auto h-7 w-7" style={{ color: col }} strokeWidth={2.2} />
+            <div className="mt-1.5 truncate text-[12.5px] font-medium text-slate-700" title={l}>{l}</div>
+            <div className="mt-0.5 text-[28px] font-bold leading-none tabular-nums text-slate-900">{n0(v)}</div>
+            <svg className="absolute inset-x-0 bottom-0 h-6 w-full" preserveAspectRatio="none" viewBox="0 0 200 24">
+              <path d="M0 16 C 50 4 100 26 200 6 L200 24 L0 24 Z" fill={col} opacity="0.55" />
+              <path d="M0 20 C 70 10 130 28 200 14 L200 24 L0 24 Z" fill={col} opacity="0.35" />
+            </svg>
           </div>
         );
       })}
     </div>
   );
 }
-const Title = ({ children, className = '' }) => (
-  <div className={`mb-2.5 flex items-center gap-2 text-[12.5px] font-semibold tracking-wide text-slate-800 ${className}`}>
-    <span className="h-4 w-1 rounded-full bg-gradient-to-b from-emerald-500 to-teal-600" />{children}
-  </div>
-);
-const th = 'border-b border-slate-200 bg-slate-50 px-2 py-2 text-[10px] font-semibold uppercase leading-tight tracking-wide text-slate-500';
-const td = 'border-b border-slate-100 px-2 py-1.5 text-[11.5px] tabular-nums text-slate-700';
-const box = 'rounded-xl bg-white ring-1 ring-slate-200';
+// section title with an icon badge – icon picked from the title
+const TITLE_STYLE = [
+  [/funnel/i, Filter, '#7c3aed'], [/pending/i, ClipboardList, '#f97316'], [/status|chart/i, BarChart3, '#e11d74'], [/retain|retention|retation/i, RefreshCw, '#06b6d4'],
+  [/select/i, CheckCircle2, '#16a34a'], [/interview/i, Users, '#16a34a'], [/payment|agency/i, IndianRupee, '#16a34a'], [/report|5\*3|5\*4|summary/i, Table2, '#e11d74'],
+];
+const Title = ({ children, className = '', right }) => {
+  const [, Icon, col] = TITLE_STYLE.find(([re]) => re.test(String(children))) || [null, TrendingUp, '#16a34a'];
+  return (
+    <div className={`mb-3 flex items-center gap-3 ${className}`}>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-md" style={{ background: col, boxShadow: `0 6px 14px -6px ${col}` }}><Icon className="h-[18px] w-[18px]" /></span>
+      <span className="flex-1 text-[15px] font-bold uppercase tracking-wide text-slate-800">{children}</span>
+      {right}
+    </div>
+  );
+};
+const th = 'border-b border-white bg-slate-100 px-2 py-2.5 text-[11px] font-semibold leading-tight text-slate-700';
+const td = 'border-b border-slate-100 px-2 py-1.5 text-[12px] tabular-nums text-slate-800';
+const tf = 'bg-emerald-50 px-2 py-2 text-[12px] font-bold tabular-nums text-slate-800';
+const box = 'overflow-hidden rounded-xl ring-1 ring-slate-100';
+const card = 'mb-6 rounded-2xl bg-white p-4 shadow-[0_6px_28px_-12px_rgba(15,23,42,0.18)] ring-1 ring-slate-100 sm:p-5';
 
 // ---------------------------------------------------------------- data helpers
 function useDeck(data, f) {
@@ -256,11 +289,11 @@ function PlanTable({ title, mode, cols, evs, range, by, targets, pcts = [], heat
   const tot = (m) => rows.reduce((s, x) => s + (x.v[m] || 0), 0);
   const planOf = (m) => targets[m] || 0;
   return (
-    <div className="mb-8">
+    <div className={card}>
       <Title>{title}</Title>
-      <div className={`max-h-[280px] overflow-auto ${box}`}>
+      <div className={`max-h-[300px] overflow-auto ${box}`}>
         <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
-          <thead className="sticky top-0 z-[1]">
+          <thead className="sticky top-0 z-[1] shadow-[0_1px_0_#e2e8f0]">
             <tr>
               {mode === 'week' ? <><th className={th}>WEEK NO.</th><th className={th}>WEEK RANGE</th></> : <><th className={th}>MO. NO.</th><th className={th}>MONTH</th></>}
               {cols.map(([m, pl, al]) => <Fragment key={m}><th className={`${th} text-right`}>{pl}</th><th className={`${th} text-right`}>{al}</th></Fragment>)}
@@ -274,7 +307,7 @@ function PlanTable({ title, mode, cols, evs, range, by, targets, pcts = [], heat
                   : <><td className={`${td} text-center`}>{+p.slice(5, 7)}</td><td className={`${td} whitespace-nowrap text-center`}>{mLabel(p)}</td></>}
                 {cols.map(([m]) => {
                   const a = v[m] || 0;
-                  const st = heatActual ? greenHeat(a, max[m]) : a >= planOf(m) && a > 0 ? { background: '#10b981', color: '#fff', fontWeight: 600 } : a > 0 ? { background: '#d1fae5', color: '#065f46' } : {};
+                  const st = heatActual ? greenHeat(a, max[m]) : a >= planOf(m) && a > 0 ? { background: '#4ade80', color: '#064e3b', fontWeight: 700 } : a > 0 ? { background: '#bbf7d0', color: '#065f46', fontWeight: 600 } : {};
                   return <Fragment key={m}><td className={`${td} text-right`} style={PLAN}>{planOf(m)}</td><td className={`${td} text-right`} style={st}>{a}</td></Fragment>;
                 })}
                 {pcts.map(([a, b, l]) => <td key={l} className={`${td} text-right`}>{pct(ratio(v[a] || 0, v[b] || 0))}</td>)}
@@ -283,9 +316,9 @@ function PlanTable({ title, mode, cols, evs, range, by, targets, pcts = [], heat
           </tbody>
           <tfoot>
             <tr className="font-bold">
-              <td className={`${th} border-0`} /><td className={`${th} border-0 text-center`}>Grand total</td>
-              {cols.map(([m]) => <Fragment key={m}><td className={`${th} border-0 text-right`}>{n0(planOf(m) * (rows.length ? 1 : 0))}</td><td className={`${th} border-0 text-right`}>{n0(tot(m))}</td></Fragment>)}
-              {pcts.map(([a, b, l]) => <td key={l} className={`${th} border-0 text-right`}>{pct(ratio(tot(a), tot(b)))}</td>)}
+              <td className={tf} /><td className={`${tf} text-center`}>Grand total</td>
+              {cols.map(([m]) => <Fragment key={m}><td className={`${tf} text-right`}>{n0(planOf(m) * (rows.length ? 1 : 0))}</td><td className={`${tf} text-right`}>{n0(tot(m))}</td></Fragment>)}
+              {pcts.map(([a, b, l]) => <td key={l} className={`${tf} text-right`}>{pct(ratio(tot(a), tot(b)))}</td>)}
             </tr>
           </tfoot>
         </table>
@@ -298,17 +331,17 @@ function NameList({ title, head, rows }) {
   const max = Math.max(0, ...rows.map((r) => r[1]));
   const total = rows.reduce((s, r) => s + r[1], 0);
   return (
-    <div>
+    <div className={`${card} !mb-0`}>
       <Title>{title}</Title>
-      <div className={`max-h-[280px] overflow-auto ${box}`}>
+      <div className={`max-h-[300px] overflow-auto ${box}`}>
         <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
-          <thead className="sticky top-0 z-[1]"><tr><th className={`${th} text-left font-normal`}>{head}</th><th className={`${th} w-14 text-right font-normal`}>NO.</th></tr></thead>
+          <thead className="sticky top-0 z-[1] shadow-[0_1px_0_#e2e8f0]"><tr><th className={`${th} text-left font-normal`}>{head}</th><th className={`${th} w-14 text-right font-normal`}>NO.</th></tr></thead>
           <tbody>{rows.map(([n, c]) => (
-            <tr key={n}><td className={`${td} py-1 uppercase`}>{n}</td><td className={`${td} border-l text-right`} style={blueHeat(c, max)}>{c}</td></tr>
+            <tr key={n}><td className={`${td} py-1.5 uppercase`}>{n}</td><td className={`${td} border-l border-l-white text-center font-semibold`} style={heat(c, max, '#2563eb', 0.35)}>{c}</td></tr>
           ))}</tbody>
         </table>
       </div>
-      <div className="mt-1.5 flex items-center rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-700"><span className="flex-1">Grand total</span><span className="tabular-nums">{n0(total)}</span></div>
+      <div className="mt-2 flex items-center rounded-lg bg-emerald-50 px-3 py-2 text-[12px] font-bold text-slate-800"><span className="flex-1 text-center">Grand total</span><span className="w-14 text-center tabular-nums">{n0(total)}</span></div>
     </div>
   );
 }
@@ -332,8 +365,11 @@ function Page1({ data, desigs }) {
   const ev = dk.events;
   const reqs = data.requirements.filter((x) => !f.designation || x.designation === f.designation);
   const k = { outward: count(ev, 'outward', r), screening: count(ev, 'screening', r), interview: count(ev, 'interview', r), selection: count(ev, 'selection', r), retained: count(ev, 'retained', r) };
-  const g = groupCount(ev, Object.keys(C), r, mKey);
-  const chart = Object.keys(g).sort().reverse().slice(0, 10).map((m) => ({ m: new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }), ...Object.fromEntries(Object.keys(C).map((x) => [x, g[m][x] || 0])) }));
+  const [per, setPer] = useState('month');
+  const perKey = { month: mKey, quarter: (d) => `${d.slice(0, 4)}-Q${Math.ceil(+d.slice(5, 7) / 3)}`, year: (d) => d.slice(0, 4) }[per];
+  const perLabel = (k) => (per === 'month' ? new Date(`${k}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : per === 'quarter' ? `${k.slice(5)} ${k.slice(0, 4)}` : k);
+  const g = groupCount(ev, Object.keys(C), r, perKey);
+  const chart = Object.keys(g).sort().reverse().slice(0, 10).map((m) => ({ m: perLabel(m), ...Object.fromEntries(Object.keys(C).map((x) => [x, g[m][x] || 0])) }));
   const pend = {};
   for (const x of reqs.filter((q) => q.status === 'Open')) { const key = `${x.company}||${x.designation}`; pend[key] = (pend[key] || 0) + 1; }
   const pendRows = Object.entries(pend).sort((a, b) => a[0].localeCompare(b[0]));
@@ -341,9 +377,12 @@ function Page1({ data, desigs }) {
   return (
     <Canvas filters={<><FilterBox label="DESIGNATION" value={f.designation} options={desigs} onChange={(v) => setF({ ...f, designation: v })} /><DateRange value={r} today={data.today} onChange={(v) => setF({ ...f, range: v })} /></>}>
       <Kpis items={[['Inward', reqs.filter((x) => inRange(x.d, r)).length], ['Inward Pending', reqs.filter((x) => x.status === 'Open').length], ['Outward', k.outward], ['Screening', k.screening], ['Interview', k.interview], ['No. Selection', k.selection], ['No. Retained', k.retained]]} />
-      <Title>Recruitment Status (Actual Date)</Title>
-      <div className="mb-2 flex flex-wrap gap-2 text-[10.5px]">{Object.entries(names).map(([x, l]) => <span key={x} className="flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 font-medium text-slate-600 shadow-sm ring-1 ring-slate-200"><span className="h-2 w-2 rounded-full" style={{ background: C[x] }} />{l}</span>)}</div>
-      <div className={`h-[270px] px-2 pt-2 ${box}`}>
+      <div className={card}>
+      <Title right={<div className="flex rounded-full bg-slate-100 p-0.5 text-[12px] font-medium">{[['month', 'Monthly'], ['quarter', 'Quarterly'], ['year', 'Yearly']].map(([k, l]) => (
+        <button key={k} onClick={() => setPer(k)} className={`rounded-full px-3.5 py-1 transition ${per === k ? 'bg-gradient-to-r from-[#e91e63] to-[#db2777] text-white shadow' : 'text-slate-600 hover:text-slate-900'}`}>{l}</button>))}</div>}>
+        Recruitment Status (Actual Date)</Title>
+      <div className="mb-2 flex flex-wrap gap-x-5 gap-y-1 pl-12 text-[12px]">{Object.entries(names).map(([x, l]) => <span key={x} className="flex items-center gap-1.5 font-medium text-slate-600"><span className="h-2.5 w-2.5 rounded-full" style={{ background: C[x] }} />{l}</span>)}</div>
+      <div className="h-[290px] pt-2">
         <ResponsiveContainer>
           <BarChart data={chart} margin={{ top: 18, right: 8, left: -14, bottom: 0 }} barCategoryGap="20%" barGap={2}>
             <CartesianGrid vertical={false} stroke="#eef2f7" strokeDasharray="4 4" />
@@ -352,52 +391,54 @@ function Page1({ data, desigs }) {
             <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ fontSize: 12, borderRadius: 12, border: '1px solid #e2e8f0', boxShadow: '0 10px 25px -5px rgba(0,0,0,.1)' }} />
             {Object.keys(C).map((x) => (
               <Bar key={x} dataKey={x} name={names[x]} fill={C[x]} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                <LabelList dataKey={x} position="top" style={{ fontSize: 8.5, fill: C[x], fontWeight: 600 }} />
+                <LabelList dataKey={x} position="top" style={{ fontSize: 10, fill: C[x], fontWeight: 700 }} />
               </Bar>
             ))}
           </BarChart>
         </ResponsiveContainer>
       </div>
-            <div className="mt-8 grid gap-6 md:grid-cols-[38%_1fr]">
-        <div><Title>Recruitment Funnel (Actual Date)</Title><Funnel k={k} names={names} /></div>
-        <div>
+      </div>
+      <div className="grid gap-6 md:grid-cols-[44%_1fr]">
+        <div className={`${card} !mb-0`}><Title>Recruitment Funnel (Actual Date)</Title><Funnel k={k} names={names} /></div>
+        <div className={`${card} !mb-0`}>
           <Title>PENDING INWARD LIST (As On Now)</Title>
           <div className={`max-h-[300px] overflow-auto ${box}`}>
             <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
-              <thead className="sticky top-0 z-[1]"><tr><th className={`${th} text-left`}>COMPANY ▲</th><th className={`${th} text-left`}>DESIGNATION</th><th className={`${th} w-10 text-right`}>COUNT</th></tr></thead>
+              <thead className="sticky top-0 z-[1] shadow-[0_1px_0_#e2e8f0]"><tr><th className={`${th} text-left`}>COMPANY ▲</th><th className={`${th} text-left`}>DESIGNATION</th><th className={`${th} w-10 text-right`}>COUNT</th></tr></thead>
               <tbody>{pendRows.map(([key, c]) => { const [co, de] = key.split('||'); return (
-                <tr key={key}><td className={`${td} uppercase`}>{co}</td><td className={`${td} uppercase`}>{de}</td><td className={`${td} text-right`}><span className="inline-flex min-w-[26px] justify-center rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-semibold text-white">{c}</span></td></tr>
+                <tr key={key}><td className={`${td} uppercase`}>{co}</td><td className={`${td} uppercase`}>{de}</td><td className={`${td} border-l border-l-white bg-blue-600 text-center font-semibold text-white`}>{c}</td></tr>
               ); })}</tbody>
             </table>
           </div>
-          <div className="mt-2 flex items-center justify-end gap-6 rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-700"><span>Grand total</span><span className="tabular-nums">{pendRows.reduce((s, x) => s + x[1], 0)}</span></div>
+          <div className="mt-2 flex items-center rounded-lg bg-emerald-50 px-3 py-2 text-[12px] font-bold text-slate-800"><span className="flex-1 text-center">Grand total</span><span className="w-12 text-center tabular-nums">{pendRows.reduce((s, x) => s + x[1], 0)}</span></div>
         </div>
       </div>
     </Canvas>
   );
 }
 
+// funnel: one tapering band per stage, with a callout (share of outward and count)
 function Funnel({ k, names }) {
   const keys = Object.keys(C);
   const top = k.outward || 1;
+  const H = 46, W = 230;
   return (
-    <div className={`space-y-2.5 p-4 ${box}`}>
-      {keys.map((x, i) => {
-        const share = (k[x] / top) * 100;
-        const prev = i ? k[keys[i - 1]] : null;
-        return (
-          <div key={x}>
-            <div className="mb-1 flex items-baseline justify-between gap-2 text-[11px]">
-              <span className="font-medium text-slate-600">{names[x]}</span>
-              <span className="tabular-nums"><b className="text-[13px] text-slate-900">{n0(k[x])}</b> <span className="text-slate-400">· {Math.round(share)}%</span></span>
-            </div>
-            <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full" style={{ width: `${Math.max(2, share)}%`, background: `linear-gradient(90deg, ${C[x]}, ${C[x]}aa)` }} />
-            </div>
-            {prev != null && <div className="mt-0.5 text-right text-[10px] text-slate-400">{prev ? `${Math.round((k[x] / prev) * 100)}% of ${names[keys[i - 1]].replace(/^No\. (of )?/, '')}` : ''}</div>}
+    <div className="flex items-center gap-3 py-1">
+      <svg viewBox={`0 0 ${W} ${keys.length * H}`} className="w-[48%] shrink-0">
+        {keys.map((x, i) => {
+          const inset = (w) => (W - w) / 2;
+          const w1 = W * (1 - i * 0.16), w2 = W * (1 - (i + 1) * 0.16);
+          return <path key={x} d={`M${inset(w1)} ${i * H} L${W - inset(w1)} ${i * H} L${W - inset(w2)} ${(i + 1) * H - 3} L${inset(w2)} ${(i + 1) * H - 3} Z`} fill={C[x]} opacity={0.92} />;
+        })}
+      </svg>
+      <div className="flex min-w-0 flex-1 flex-col justify-around gap-2">
+        {keys.map((x) => (
+          <div key={x} className="rounded-lg px-2.5 py-1 text-[12px] leading-tight ring-1" style={{ background: `${C[x]}1f`, borderColor: C[x], color: '#0f172a', boxShadow: `inset 3px 0 0 ${C[x]}` }}>
+            <b className="tabular-nums">{Math.round((k[x] / top) * 100)}% ({n0(k[x])})</b>
+            <div className="truncate text-[11px] text-slate-600">{names[x]}</div>
           </div>
-        );
-      })}
+        ))}
+      </div>
     </div>
   );
 }
@@ -513,7 +554,7 @@ function WeeklyPortal({ data }) {
   const label = (k) => `WEEK-${+k.slice(5)}`;
   const rows = weeks.filter((w) => !f.week || w === f.week).flatMap((w) => METRICS.filter(([m]) => !f.metric || m === f.metric).map(([m, l]) => ({ w, m, l, v: g[w]?.[m] || {} })));
   return (
-    <Canvas filters={<>
+    <Canvas boxed filters={<>
       <FilterBox tone="orange" label="WEEK" value={f.week} options={weeks.map((w) => ({ value: w, label: `${label(w)}${w === cur ? ' (current)' : w > cur ? ' (upcoming)' : ''}` }))} onChange={(v) => setF({ ...f, week: v })} />
       <FilterBox tone="orange" label="METRIC" value={f.metric} options={METRICS.map(([value, label]) => ({ value, label }))} onChange={(v) => setF({ ...f, metric: v })} />
     </>}>
@@ -521,7 +562,7 @@ function WeeklyPortal({ data }) {
       <Title>WEEKLY PORTAL SUMMARY</Title>
       <div className={`max-h-[560px] overflow-auto ${box}`}>
         <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
-          <thead className="sticky top-0 z-[1]"><tr><th className={th}>WEEK</th><th className={`${th} text-left`}>METRIC</th>{sources.map((s) => <th key={s} className={`${th} text-left`}>{s}</th>)}</tr></thead>
+          <thead className="sticky top-0 z-[1] shadow-[0_1px_0_#e2e8f0]"><tr><th className={th}>WEEK</th><th className={`${th} text-left`}>METRIC</th>{sources.map((s) => <th key={s} className={`${th} text-left`}>{s}</th>)}</tr></thead>
           <tbody>{rows.map((x) => (
             <tr key={x.w + x.m} style={x.w === cur ? { background: '#ecfdf5' } : x.w > cur ? { background: '#f8fafc', color: '#94a3b8' } : undefined}><td className={`${td} whitespace-nowrap text-center`} title={`${ddmmyy(info[x.w].start)} to ${ddmmyy(info[x.w].end)}`}>{label(x.w)}{x.w === cur ? ' ●' : ''}</td><td className={`${td} whitespace-nowrap`}>{x.l}</td>{sources.map((s) => <td key={s} className={`${td}`}>{x.v[s] || 0}</td>)}</tr>
           ))}</tbody>
@@ -543,12 +584,12 @@ function AgencyTable({ title, rows, withMonth }) {
   const tot = rows.reduce((a, x) => ({ outward: a.outward + x.outward, interview: a.interview + x.interview, selection: a.selection + x.selection }), { outward: 0, interview: 0, selection: 0 });
   const T = agencyRow(tot, tot.outward);
   return (
-    <div className="mb-10">
+    <div className={card}>
       <Title>{title}</Title>
       <div className={`overflow-hidden ${box}`}>
         <div className="max-h-[320px] overflow-auto">
           <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
-            <thead className="sticky top-0 z-[1]"><tr><th className={th}>#</th>{withMonth && <th className={th}>MONTH</th>}<th className={`${th} text-left`}>CANDIDATE FROM</th>{AG_COLS.map(([k, l]) => <th key={k} className={`${th} text-right`}>{l}</th>)}</tr></thead>
+            <thead className="sticky top-0 z-[1] shadow-[0_1px_0_#e2e8f0]"><tr><th className={th}>#</th>{withMonth && <th className={th}>MONTH</th>}<th className={`${th} text-left`}>CANDIDATE FROM</th>{AG_COLS.map(([k, l]) => <th key={k} className={`${th} text-right`}>{l}</th>)}</tr></thead>
             <tbody>{rows.map((x, i) => (
               <tr key={i}><td className={`${td}`}>{i + 1}.</td>{withMonth && <td className={`${td} whitespace-nowrap text-center`}>{mLabel(x.month)}</td>}<td className={`${td}`}>{x.source}</td>
                 {AG_COLS.map(([k, , col]) => <td key={k} className={`${td} text-right`} style={heat(Math.abs(x[k]) || 0, max[k], col, 0.12)}>{show(k, x[k])}</td>)}</tr>
@@ -600,12 +641,12 @@ function RetentionNames({ data }) {
   for (const e of ret) (names[e.name] ||= {})[mKey(e.d)] = (names[e.name][mKey(e.d)] || 0) + 1;
   const rows = Object.entries(names).sort((a, b) => Object.keys(a[1])[0].localeCompare(Object.keys(b[1])[0]) || a[0].localeCompare(b[0]));
   return (
-    <Canvas>
+    <Canvas boxed>
       <div className="h-2" />
       <div className="mb-2 text-center text-[11px] font-bold">Month wise Retention Report</div>
       <div className={`max-h-[560px] overflow-auto ${box}`}>
         <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
-          <thead className="sticky top-0 z-[1]">
+          <thead className="sticky top-0 z-[1] shadow-[0_1px_0_#e2e8f0]">
             <tr><th colSpan={months.length + 1} className="bg-slate-100 px-2 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wide text-slate-500">Month / Record Count</th></tr>
             <tr><th className={`${th} text-left font-normal`}>NAME</th>{months.map((m) => <th key={m} className={`${th} text-right font-normal`}>{mLabel(m, '.')}</th>)}</tr>
           </thead>
@@ -627,7 +668,7 @@ function RetentionMonthNames({ data }) {
   const n = Math.max(0, ...Object.values(by).map((a) => a.length));
   const rows = Array.from({ length: n }, (_, i) => months.map((m) => { const a = by[m] || []; return a[a.length - n + i] || '-'; }));
   return (
-    <Canvas>
+    <Canvas boxed>
       <div className="h-6" />
       <Title>MONTHWISE RETATION WITH NAMES</Title>
       <div className={`overflow-x-auto ${box}`}>
@@ -660,7 +701,7 @@ function PaymentSummary({ data }) {
   const rowT = (m) => plats.reduce((s, p) => s + cell(m, p), 0);
   const colT = (p) => months.reduce((s, m) => s + cell(m, p), 0);
   return (
-    <Canvas filters={<>
+    <Canvas boxed filters={<>
       <FilterBox tone="amber" label="Month" value={f.month} options={allMonths.map((m) => ({ value: m, label: mLabel(m, '.') }))} onChange={(x) => setF({ ...f, month: x })} />
       <FilterBox tone="amber" label="Platform" value={f.platform} options={allPlats} onChange={(x) => setF({ ...f, platform: x })} />
     </>}>
@@ -722,49 +763,52 @@ export default function Deck() {
   const P = { 1: Page1, 2: (p) => <OutwardPlan {...p} by="d" />, 3: OutwardCandidates, 4: (p) => <OutwardPlan {...p} by="p" />, 5: OnboardPlan, 6: OnboardCandidates,
     '7a': WeeklyPortal, '7b': AgencyPerf, 8: RetentionNames, '8a': RetentionMonthNames, 9: PaymentSummary }[page];
   return (
-    <div className="-mx-4 -my-6 flex min-h-screen flex-col bg-gradient-to-br from-slate-100 via-slate-50 to-emerald-50/60 sm:-mx-6 lg:flex-row">
-      <aside className="shrink-0 border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:overflow-y-auto lg:border-b-0 lg:border-r">
-        <div className="border-b border-slate-100 px-4 pb-3 pt-4">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Looker deck</div>
-          <div className="mt-0.5 text-sm font-semibold text-slate-800">Recruitment Deck – 2026</div>
-          <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600"><CalendarDays className="h-3 w-3" />Weeks: Mon → Sun</span>
-            {data?.duplicates > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-amber-700" title="Same person entered more than once for the same requirement is counted once"><Copy className="h-3 w-3" />{data.duplicates} duplicates counted once</span>}
-          </div>
+    <div className="-mx-4 -my-6 flex min-h-screen flex-col bg-[#f4f7f5] sm:-mx-6 lg:flex-row">
+      <aside className="relative shrink-0 overflow-hidden border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+        <div className="px-5 pb-4 pt-5">
+          <Logo />
+          <div className="mt-5 flex items-center gap-2.5 text-[17px] font-bold text-slate-900"><Users className="h-5 w-5 text-slate-800" />Recruitment Deck – 2026</div>
+          <div className="mt-2.5 flex items-center gap-2.5 text-[13px] text-slate-700"><CalendarDays className="h-4 w-4" />Weeks: Mon → Sun</div>
+          {data?.duplicates > 0 && <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-medium text-slate-700 ring-1 ring-emerald-100" title="Same person entered more than once for the same requirement is counted once"><CheckCircle2 className="h-4 w-4 text-emerald-600" />{data.duplicates} duplicates counted once</div>}
         </div>
-        <nav className="flex gap-3 overflow-x-auto p-3 lg:flex-col lg:gap-4 lg:overflow-visible">
+        <nav className="relative z-[1] flex gap-3 overflow-x-auto px-4 pb-4 lg:flex-col lg:gap-4 lg:overflow-visible lg:pb-28">
           {GROUPS.map((g) => (
             <div key={g.title} className="shrink-0 lg:shrink">
-              <div className="mb-1 flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                <g.icon className="h-3.5 w-3.5" style={{ color: g.color }} />{g.title}
+              <div className="mb-2 flex items-center gap-2 px-1 text-[12.5px] font-bold uppercase tracking-wide text-slate-800">
+                <g.icon className="h-4 w-4" style={{ color: g.color }} />{g.title}
               </div>
-              <div className="flex gap-1 lg:flex-col">
+              <div className="flex gap-2 lg:flex-col">
                 {g.pages.map(([k, l, tag]) => {
                   const on = page === k;
                   return (
                     <button key={k} onClick={() => setParams({ page: k }, { replace: true })}
-                      className={`group flex shrink-0 items-center gap-2.5 rounded-xl border px-2 py-1.5 text-left transition lg:shrink ${on ? 'border-emerald-200 bg-emerald-50 shadow-sm' : 'border-transparent hover:border-slate-200 hover:bg-slate-50'}`}>
-                      <span className="flex h-6 min-w-[28px] items-center justify-center rounded-md px-1 text-[10px] font-bold text-white" style={{ background: on ? g.color : '#cbd5e1' }}>{PAGE_NO[k] || k}</span>
-                      <span className="min-w-0">
-                        <span className={`block truncate text-[12px] ${on ? 'font-semibold text-emerald-800' : 'font-medium text-slate-700'}`}>{l}</span>
-                        {tag && <span className="block text-[10px] text-slate-400">{tag === 'Planned' ? 'Planned date' : tag === 'Actual' ? 'Actual date' : tag}</span>}
+                      className={`group flex shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-left transition lg:shrink ${on ? 'bg-gradient-to-r from-[#e91e63] to-[#db2777] text-white shadow-lg shadow-pink-500/30' : 'bg-white shadow-sm ring-1 ring-slate-100 hover:-translate-y-px hover:shadow-md'}`}>
+                      <span className={`flex h-8 min-w-[32px] items-center justify-center rounded-full px-1 text-[11px] font-bold ${on ? 'bg-white text-[#db2777]' : 'bg-slate-100 text-slate-400'}`}>{PAGE_NO[k] || k}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate text-[13px] font-semibold ${on ? 'text-white' : 'text-slate-800'}`}>{l}</span>
+                        {tag && <span className={`block text-[11px] ${on ? 'text-pink-100' : 'text-slate-500'}`}>{tag === 'Planned' ? 'Planned date' : tag === 'Actual' ? 'Actual date' : tag}</span>}
                       </span>
+                      {on && <ChevronRight className="h-4 w-4 shrink-0" />}
                     </button>
                   );
                 })}
               </div>
             </div>
           ))}
-        </nav>
-        {isAdmin && (
-          <div className="hidden border-t border-slate-100 p-3 lg:block">
-            <button onClick={() => setTargets(true)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-medium text-slate-600 hover:bg-slate-50">
-              <Settings2 className="h-3.5 w-3.5" />Planned targets
+          {isAdmin && (
+            <button onClick={() => setTargets(true)} className="hidden items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50 lg:flex">
+              <Settings2 className="h-4 w-4" />Planned targets
             </button>
-          </div>
-        )}
+          )}
+        </nav>
+        {/* leaves */}
+        <svg className="pointer-events-none absolute bottom-0 left-0 hidden h-28 w-full lg:block" viewBox="0 0 288 112" preserveAspectRatio="none">
+          <path d="M0 70 C 80 40 180 110 288 60 L288 112 L0 112 Z" fill="#dcfce7" />
+          <path d="M18 104 C 20 70 45 52 70 50 C 66 78 48 98 18 104 Z" fill="#22c55e" opacity="0.85" />
+          <path d="M40 108 C 60 84 92 80 112 88 C 92 104 68 110 40 108 Z" fill="#16a34a" opacity="0.8" />
+        </svg>
       </aside>
-      <main className="min-w-0 flex-1 overflow-x-auto p-3 sm:p-6">
+      <main className="min-w-0 flex-1 overflow-x-auto p-3 sm:p-5">
         {!data ? <Spinner /> : <DeckPage.Provider value={{ no: PAGE_NO[page] || page, title: pageTitle(page) }}><P key={page} data={data} desigs={desigs} /></DeckPage.Provider>}
       </main>
       {targets && data && <TargetsModal targets={data.targets} onClose={() => setTargets(false)} onSaved={reload} />}
