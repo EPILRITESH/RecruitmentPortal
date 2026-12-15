@@ -126,7 +126,9 @@ export function CandidateForm({ open, onClose, onSaved, requirementId }) {
       form.append('resume', file);
       if (force) form.append('force', '1');
       const r = await api('/candidates', { method: 'POST', form });
-      toast(`${r.code} added – Step 4 screening created`);
+      // the CV is scored against the requirement's JD while saving
+      if (r.ai?.score != null) toast(`${r.code} added · AI Score ${r.ai.score}/100 (${r.ai.verdict}) – CV vs ${r.ai.jd}`);
+      else toast(`${r.code} added – Step 4 screening created${r.ai?.error ? ` · AI Score not done: ${r.ai.error}` : ''}`, r.ai?.error ? 'error' : 'ok');
       onSaved?.(r); onClose();
       setF({ requirement_id: requirementId || '' }); setFile(null);
     } catch (e) {
@@ -137,14 +139,14 @@ export function CandidateForm({ open, onClose, onSaved, requirementId }) {
 
   return (
     <Modal open={open} onClose={onClose} wide title="Outward form (Add candidate)"
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => save(false)} loading={busy}>Submit</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => save(false)} loading={busy}>{busy ? 'Saving & scoring CV…' : 'Submit'}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Resume attached *" className="sm:col-span-2">
           <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/50 p-4 hover:border-indigo-400">
             {parsing ? <Sparkles className="h-6 w-6 animate-pulse text-indigo-500" /> : <Upload className="h-6 w-6 text-indigo-500" />}
             <div className="text-sm">
               <div className="font-medium text-slate-800">{file ? file.name : 'Upload resume (PDF / Word / photo, max 10 MB)'}</div>
-              <div className="text-xs text-slate-500">{parsing ? 'Reading resume…' : parsedNote || 'Name, mobile and email are read from the resume automatically.'}</div>
+              <div className="text-xs text-slate-500">{parsing ? 'Reading resume…' : parsedNote || 'Name, mobile and email are read from the resume automatically. On Submit the CV is saved and scored (AI Score) against the JD.'}</div>
             </div>
             <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.doc,.docx" className="hidden" onChange={(e) => parse(e.target.files[0])} />
           </label>

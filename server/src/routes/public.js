@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { get, run, now, logActivity, setting } from '../db.js';
 import { completeStep, httpError } from '../workflow.js';
-import { createCandidate } from '../candidates.js';
+import { createCandidate, aiScoreCV, background } from '../candidates.js';
 import { upload } from './recruit.js';
 import { saveUpload } from '../storage.js';
 
@@ -38,7 +38,10 @@ r.post('/apply/:token', formUpload, async (req, res) => {
   const keys = Object.keys(cols);
   await run(`UPDATE candidates SET ${keys.map((k) => `${k}=COALESCE(?,${k})`).join(',')}, form_data=?, form_at=? WHERE id=?`,
     ...keys.map((k) => (cols[k] === '' || cols[k] == null ? null : cols[k])), JSON.stringify(a), now(), c.id);
-  if (fileOf('resume')) await run('UPDATE candidates SET resume_path=? WHERE id=?', await saveUpload(fileOf('resume')), c.id);
+  if (fileOf('resume')) {
+    await run('UPDATE candidates SET resume_path=?, resume_text=NULL WHERE id=?', await saveUpload(fileOf('resume')), c.id);
+    background(aiScoreCV(c.id)); // CV from the interview form → AI Score against the JD
+  }
   await logActivity('candidate', c.id, 'Candidate filled the interview form', [fileOf('resume') && 'resume', a.typing_file && 'typing test', a.disc_file && 'DISC test'].filter(Boolean).join(', ') || null, null);
   // auto-complete Step 6 if it is waiting (the "reminder machine" stamps itself)
   const s6 = await get(`SELECT id FROM step_instances WHERE entity_type='candidate' AND entity_id=? AND step_code='S06' AND state='pending'`, c.id);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fmtDate, api } from '../api';
+import { fmtDate, api, fileUrl } from '../api';
 import { useApi, Tabs, Spinner, Empty, Select, Modal, Button, Badge, toast } from './ui';
 import { TaskModal, FLOW_STATUS } from './workflow';
 import { useMasters } from './forms';
@@ -28,7 +28,8 @@ function AiScoreCell({ row, onDone }) {
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
   const info = parseJson(row.ai_summary);
-  if (!AI_SOURCES.includes(String(row.source || '').toUpperCase().trim())) return <span className="text-slate-300" title="AI Score is only for Work India / Apna Job / LinkedIn candidates">—</span>;
+  const eligible = AI_SOURCES.includes(String(row.source || '').toUpperCase().trim()) || !!row.has_cv || row.ai_score != null;
+  if (!eligible) return <span className="text-slate-300" title="No CV in the portal yet">—</span>;
   const score = async () => {
     setBusy(true);
     try {
@@ -38,6 +39,7 @@ function AiScoreCell({ row, onDone }) {
     } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
   };
   if (busy) return <span className="text-[11px] text-slate-500">Scoring…</span>;
+  const cvLink = row.resume_path ? fileUrl(row.resume_path) : row.resume_url;
   if (row.ai_score != null) {
     return <>
       <button onClick={() => setShow(true)} title="See why" className={`min-w-[2.25rem] rounded-full px-2 py-0.5 text-[12px] font-bold tabular-nums ${scoreTone(row.ai_score)}`}>{row.ai_score}</button>
@@ -46,13 +48,23 @@ function AiScoreCell({ row, onDone }) {
         <div className="space-y-3 text-sm">
           <div className="flex flex-wrap gap-2"><Badge color={row.ai_score >= 70 ? 'green' : row.ai_score >= 45 ? 'amber' : 'red'}>{info.verdict || '—'}</Badge>
             <Badge>CV vs {info.jd || 'JD'}</Badge>{info.at && <Badge>Scored {fmtDate(info.at)}</Badge>}</div>
+          {info.breakdown && <div className="grid gap-1.5 rounded-lg bg-slate-50 p-3">
+            {[['skills', 'Skills', 30], ['experience', 'Experience', 30], ['qualification', 'Qualification', 20], ['other', 'Location / salary / notice', 20]].map(([k, label, max]) => (
+              <div key={k} className="flex items-center gap-2 text-xs">
+                <span className="w-40 shrink-0 text-slate-600">{label}</span>
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.round(((info.breakdown[k] || 0) / max) * 100)}%` }} /></span>
+                <span className="w-12 text-right font-semibold tabular-nums text-slate-700">{info.breakdown[k] ?? 0}/{max}</span>
+              </div>))}
+          </div>}
           {info.summary && <p className="text-slate-700">{info.summary}</p>}
           {!!info.strengths?.length && <div><div className="font-semibold text-emerald-700">Matches</div><ul className="list-disc pl-5 text-slate-700">{info.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
           {!!info.gaps?.length && <div><div className="font-semibold text-rose-700">Gaps</div><ul className="list-disc pl-5 text-slate-700">{info.gaps.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+          {cvLink && <a className="link inline-block text-xs" href={cvLink} target="_blank" rel="noreferrer">Open CV{row.resume_path ? ' (saved in portal)' : ' (Google Drive)'}</a>}
         </div>
       </Modal>}
     </>;
   }
+  if (!row.has_jd && row.has_jd !== undefined) return <span className="text-[11px] text-slate-400" title="The Inward requirement has no JD – add a JD to get the AI Score">No JD</span>;
   if (info.error) return <button onClick={score} title={`${info.error} – click to try again`} className="text-[11px] font-medium text-amber-700 underline">CV issue ⟳</button>;
   return <button onClick={score} className="whitespace-nowrap text-[11px] font-medium text-indigo-700 underline">Get score</button>;
 }

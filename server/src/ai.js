@@ -246,7 +246,13 @@ function offlineParse(t = '') {
 // 3. Screening & Match
 // ---------------------------------------------------------------------------
 const ScreenSchema = z.object({
-  score: z.number().describe('0-100 match score against the JD'),
+  breakdown: z.object({
+    skills: z.number().describe('0-30: how well the CV skills / tools match the JD'),
+    experience: z.number().describe('0-30: relevant work experience (years and type of work) for this role'),
+    qualification: z.number().describe('0-20: education / qualification vs the JD'),
+    other: z.number().describe('0-20: location, salary fit, notice period, languages'),
+  }).describe('Points per area – fill this first; the score is the sum'),
+  score: z.number().describe('Match score against the JD as a whole number from 0 to 100 (not 0-10): 70-100 strong fit, 45-69 possible fit, below 45 not a fit'),
   verdict: z.enum(['Strong fit', 'Possible fit', 'Not a fit']),
   strengths: z.array(z.string()),
   gaps: z.array(z.string()),
@@ -261,7 +267,7 @@ export async function screenCandidate(c, r, user) {
   };
   return withFallback('screen', { entity_type: 'candidate', entity_id: c.id, input, user_id: user?.id },
     () => callModel({
-      system: `${COMPANY_CONTEXT}\nYou are the Screening agent. Score the candidate against the job fairly using only job-relevant facts (skills, experience, qualification, salary fit, notice period, location). Never use gender, religion, caste, age or marital status. Be concise.`,
+      system: `${COMPANY_CONTEXT}\nYou are the Screening agent. First fill breakdown: skills 0-30, experience 0-30, qualification 0-20, other (location, salary, notice period) 0-20 – use the full range, give low points when the CV does not show it. score = the sum of the four (0-100, never a 0-10 scale). Score the candidate against the job fairly using only job-relevant facts (skills, experience, qualification, salary fit, notice period, location). Never use gender, religion, caste, age or marital status. Be concise.`,
       content: JSON.stringify(input, null, 2),
       schema: ScreenSchema,
     }),

@@ -5,7 +5,7 @@ import { all, get, run, now, nextCode, logActivity, fmt, parse } from '../db.js'
 import { requireAuth, requireRole } from '../auth.js';
 import { startWorkflow, completeStep, listTasks, tracker, attachFlow, replanOnboarding, httpError, autoCompleteStep } from '../workflow.js';
 import { runAutomations } from '../automation.js';
-import { createCandidate, normMobile } from '../candidates.js';
+import { createCandidate, normMobile, aiScoreCV } from '../candidates.js';
 import { generateJD, parseCV, draftMessage, askAssistant } from '../ai.js';
 import { fillTemplate, candidateVars, sendWhatsApp, sendEmail } from '../notify.js';
 import { saveUpload } from '../storage.js';
@@ -177,7 +177,8 @@ r.post('/candidates', upload.single('resume'), async (req, res) => {
   if (!b.name || !b.mobile || !b.source) throw httpError(400, 'Name, mobile and candidate from are required');
   if ((b.channel || 'manual') === 'manual' && !req.file && !b.resume_url) throw httpError(400, 'Attach the resume');
   const resume_path = await saveUpload(req.file);
-  const out = await createCandidate(b, { user: req.user, channel: b.channel || 'manual', force: b.force === '1' || b.force === true, resume_path });
+  // the outward form waits for the AI Score (CV vs JD) so it can show it right after saving; bulk channels score in the background
+  const out = await createCandidate(b, { user: req.user, channel: b.channel || 'manual', force: b.force === '1' || b.force === true, resume_path, scoreNow: (b.channel || 'manual') === 'manual' });
   if (out.duplicate) throw httpError(409, `Duplicate: this mobile is already added for this requirement (${out.existing.code}, ${out.existing.status})`);
   res.json(out);
 });
@@ -225,8 +226,9 @@ r.put('/candidates/:id', async (req, res) => {
 r.post('/candidates/:id/resume', upload.single('resume'), async (req, res) => {
   if (!req.file) throw httpError(400, 'No file');
   const file = await saveUpload(req.file);
-  await run('UPDATE candidates SET resume_path=? WHERE id=?', file, req.params.id);
-  res.json({ ok: true, file });
+  await run('UPDATE candidates SET resume_path=?, resume_text=NULL WHERE id=?', file, req.params.id);
+  const ai = await aiScoreCV(Number(req.params.id), req.user).catch((e) => ({ error: e.message })); // new CV → new AI Score
+  res.json({ ok: true, file, ai });
 });
 
 r.post('/candidates/:id/reopen', requireRole('recruiter', 'approver'), async (req, res) => {

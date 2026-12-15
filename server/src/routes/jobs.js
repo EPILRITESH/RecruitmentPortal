@@ -5,6 +5,8 @@ import { requireAuth, requireRole } from '../auth.js';
 import { autoCompleteStep, completeStep, httpError } from '../workflow.js';
 import { EVENTS, RECIPIENTS, afterManualSend } from '../automation.js';
 import { createCandidate, autoScreen, aiScoreCV, aiScoreBatch } from '../candidates.js';
+import { upload } from './recruit.js';
+import { saveUpload } from '../storage.js';
 
 const r = Router();
 r.use(requireAuth);
@@ -173,7 +175,18 @@ r.post('/candidates/:id/ai-score', async (req, res) => {
 });
 r.post('/candidates-ai-score/batch', async (req, res) => {
   if (req.user?.role !== 'admin') throw httpError(403, 'Admin only');
-  res.json({ scored: await aiScoreBatch(Math.min(Number(req.body?.limit) || 5, 10)) });
+  res.json({ scored: await aiScoreBatch(Math.min(Number(req.body?.limit) || 5, 10), { ignoreCap: !!req.body?.ignore_cap }) });
+});
+// Admin import of an existing CV (outward Google Form → Drive): CV text, and optionally the file itself. No scoring here.
+r.post('/candidates/:id/cv-import', upload.single('resume'), async (req, res) => {
+  if (req.user?.role !== 'admin') throw httpError(403, 'Admin only');
+  const c = await get('SELECT id FROM candidates WHERE id=?', Number(req.params.id));
+  if (!c) throw httpError(404, 'Candidate not found');
+  const text = String(req.body?.text || '').slice(0, 20000);
+  const file = req.file ? await saveUpload(req.file) : null;
+  if (file) await run('UPDATE candidates SET resume_path=? WHERE id=?', file, c.id);
+  if (text) await run('UPDATE candidates SET resume_text=? WHERE id=?', text, c.id);
+  res.json({ ok: true, file, text: text.length });
 });
 
 export default r;
