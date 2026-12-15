@@ -78,7 +78,6 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
   const { names, masters } = useMasters();
   const editing = !!candidate;
   const [reqs, setReqs] = useState([]);
-  const [allInward, setAllInward] = useState(false); // also list Closed / On-hold inward entries
   const [f, setF] = useState({ requirement_id: requirementId || '' });
   const [otherSrc, setOtherSrc] = useState(false);
   const [file, setFile] = useState(null);
@@ -98,13 +97,8 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
   }, [open, candidate?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
-    api(allInward ? '/requirements' : '/requirements?status=Open').then((list) => {
-      // keep the entry's current requirement in the list even when it is closed
-      const cur = Number(f.requirement_id || candidate?.requirement_id);
-      if (cur && !list.some((r) => r.id === cur)) api('/requirements').then((all) => setReqs([...list, ...all.filter((r) => r.id === cur)]));
-      else setReqs(list);
-    });
-  }, [open, allInward]); // eslint-disable-line react-hooks/exhaustive-deps
+    api('/requirements').then(setReqs); // every inward entry – Open first, then Closed / On hold
+  }, [open]);
   useEffect(() => {
     const m = String(f.mobile || '').replace(/\D/g, '');
     if (m.length < 10) return setDups([]);
@@ -181,11 +175,15 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
         </Field>
         <Field label="SR NO *"><input className="input" value={f.sr_no || ''} onChange={set('sr_no')} inputMode="numeric" /></Field>
         <Field label="Requirement (Inward)">
-          <Select value={f.requirement_id} onChange={set('requirement_id')} placeholder="— General pool —" options={reqs.map((r) => ({ value: r.id, label: `${r.code} · ${r.designation} – ${r.company}${r.status && r.status !== 'Open' ? ` (${r.status})` : ''}` }))} />
-          <label className="mt-1.5 flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
-            <input type="checkbox" className="h-3.5 w-3.5 accent-indigo-600" checked={allInward} onChange={(e) => setAllInward(e.target.checked)} />
-            Show all inward entries (also Closed / On hold)
-          </label>
+          <select className="input" value={f.requirement_id ?? ''} onChange={set('requirement_id')}>
+            <option value="">— General pool —</option>
+            {[['Open inward', reqs.filter((r) => r.status === 'Open')], ['Closed / On hold inward', reqs.filter((r) => r.status !== 'Open')]].map(([g, list]) => list.length > 0 && (
+              <optgroup key={g} label={`${g} (${list.length})`}>
+                {list.map((r) => <option key={r.id} value={r.id}>{`${r.code} · ${r.designation} – ${r.company}${r.status !== 'Open' ? ` (${r.status || '—'})` : ''}`}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          <p className="mt-1 text-[11px] text-slate-500">All inward entries are listed – Open first, then Closed / On hold.</p>
         </Field>
         <Field label="Outward entry date"><div className="input bg-slate-50 text-slate-500">{editing ? fmtDate(candidate.created_at) : `${fmtDate(new Date().toISOString(), false)} (automatic)`}</div></Field>
         <Field label="Name *"><input className="input" value={f.name || ''} onChange={set('name')} /></Field>
