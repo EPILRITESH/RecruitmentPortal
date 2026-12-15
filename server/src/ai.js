@@ -70,19 +70,26 @@ async function callWorkersAI({ system, content, schema }) {
   const jsonSchema = z.toJSONSchema(schema);
   delete jsonSchema.$schema;
   const text = (await contentToText(content)).slice(0, 30000);
-  const res = await workersAI.run((await setting('ai_workers_model', '')) || WORKERS_MODEL, {
+  const model = (await setting('ai_workers_model', '')) || WORKERS_MODEL;
+  const ask = () => workersAI.run(model, {
     messages: [
-      { role: 'system', content: `${system}\nReply only with JSON that matches the requested schema.` },
+      { role: 'system', content: `${system}\nReply only with JSON that matches the requested schema. Numbers are plain numbers (write 15, never 15/30).` },
       { role: 'user', content: text },
     ],
     response_format: { type: 'json_schema', json_schema: jsonSchema },
     max_tokens: 2500,
   });
-  let out = res?.response ?? res;
-  if (typeof out === 'string') {
-    const m = out.match(/\{[\s\S]*\}/);
-    out = JSON.parse(m ? m[0] : out);
-  }
+  // small models sometimes write "15/30" or a trailing comma – repair that, else ask once more
+  const parse = (res) => {
+    let out = res?.response ?? res;
+    if (typeof out !== 'string') return out;
+    const raw = (out.match(/\{[\s\S]*\}/) || [out])[0];
+    try { return JSON.parse(raw); } catch {
+      return JSON.parse(raw.replace(/:\s*(-?\d+(?:\.\d+)?)\s*\/\s*\d+/g, ': $1').replace(/,\s*([}\]])/g, '$1'));
+    }
+  };
+  let out;
+  try { out = parse(await ask()); } catch { out = parse(await ask()); }
   const parsed = schema.safeParse(out);
   if (!parsed.success) throw new Error('Free AI model returned an unexpected format – please try again');
   return parsed.data;
