@@ -72,9 +72,13 @@ export function RequirementForm({ open, onClose, onSaved, initial }) {
 }
 
 /** Outward form – same fields as the old Google Form. The resume fills name / mobile / email by itself. */
-export function CandidateForm({ open, onClose, onSaved, requirementId }) {
+// Outward form: add a candidate, or edit an existing outward entry (pass `candidate`)
+const EDIT_FIELDS = ['sr_no', 'requirement_id', 'name', 'mobile', 'source', 'consultancy_email', 'email'];
+export function CandidateForm({ open, onClose, onSaved, requirementId, candidate }) {
   const { names, masters } = useMasters();
+  const editing = !!candidate;
   const [reqs, setReqs] = useState([]);
+  const [allInward, setAllInward] = useState(false); // also list Closed / On-hold inward entries
   const [f, setF] = useState({ requirement_id: requirementId || '' });
   const [otherSrc, setOtherSrc] = useState(false);
   const [file, setFile] = useState(null);
@@ -87,13 +91,24 @@ export function CandidateForm({ open, onClose, onSaved, requirementId }) {
 
   useEffect(() => {
     if (!open) return;
-    api('/requirements?status=Open').then(setReqs);
-    api('/candidates/next-sr').then((x) => setF((y) => ({ ...y, sr_no: y.sr_no || x.sr_no })));
-  }, [open]);
+    if (editing) {
+      setF(Object.fromEntries(EDIT_FIELDS.map((k) => [k, candidate[k] ?? ''])));
+      setFile(null); setError(null); setParsedNote(null);
+    } else api('/candidates/next-sr').then((x) => setF((y) => ({ ...y, sr_no: y.sr_no || x.sr_no })));
+  }, [open, candidate?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return;
+    api(allInward ? '/requirements' : '/requirements?status=Open').then((list) => {
+      // keep the entry's current requirement in the list even when it is closed
+      const cur = Number(f.requirement_id || candidate?.requirement_id);
+      if (cur && !list.some((r) => r.id === cur)) api('/requirements').then((all) => setReqs([...list, ...all.filter((r) => r.id === cur)]));
+      else setReqs(list);
+    });
+  }, [open, allInward]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const m = String(f.mobile || '').replace(/\D/g, '');
     if (m.length < 10) return setDups([]);
-    const t = setTimeout(() => api(`/candidates/check-duplicate?mobile=${m}`).then(setDups), 300);
+    const t = setTimeout(() => api(`/candidates/check-duplicate?mobile=${m}`).then((d) => setDups(d.filter((x) => x.id !== candidate?.id))), 300);
     return () => clearTimeout(t);
   }, [f.mobile]);
   useEffect(() => {
@@ -103,7 +118,7 @@ export function CandidateForm({ open, onClose, onSaved, requirementId }) {
 
   const parse = async (fl) => {
     setFile(fl);
-    if (!fl) return;
+    if (!fl || editing) return; // when editing, a new CV only replaces the file (and is scored again)
     setParsing(true); setParsedNote(null);
     try {
       const form = new FormData(); form.append('resume', fl);
@@ -117,7 +132,20 @@ export function CandidateForm({ open, onClose, onSaved, requirementId }) {
     } catch (e) { setParsedNote(e.message); } finally { setParsing(false); }
   };
 
+  const saveEdit = async () => {
+    setBusy(true); setError(null);
+    try {
+      if (!String(f.name || '').trim()) throw new Error('Name is required');
+      await api(`/candidates/${candidate.id}`, { method: 'PUT', body: Object.fromEntries(EDIT_FIELDS.map((k) => [k, f[k] ?? ''])) });
+      let ai = null;
+      if (file) { const form = new FormData(); form.append('resume', file); ai = (await api(`/candidates/${candidate.id}/resume`, { method: 'POST', form })).ai; }
+      toast(`${candidate.code} updated${ai?.score != null ? ` · new AI Score ${ai.score}/100 (${ai.verdict})` : ''}`);
+      onSaved?.(); onClose();
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+
   const save = async (force) => {
+    if (editing) return saveEdit();
     setBusy(true); setError(null);
     try {
       if (!file) throw new Error('Attach the resume');
@@ -138,14 +166,14 @@ export function CandidateForm({ open, onClose, onSaved, requirementId }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} wide title="Outward form (Add candidate)"
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => save(false)} loading={busy}>{busy ? 'Saving & scoring CV…' : 'Submit'}</Button></>}>
+    <Modal open={open} onClose={onClose} wide title={editing ? `Edit outward entry – ${candidate.code}` : 'Outward form (Add candidate)'}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => save(false)} loading={busy}>{busy ? (file ? 'Saving & scoring CV…' : 'Saving…') : editing ? 'Save changes' : 'Submit'}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Resume attached *" className="sm:col-span-2">
+        <Field label={editing ? 'Resume (optional – upload to replace the CV)' : 'Resume attached *'} className="sm:col-span-2">
           <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/50 p-4 hover:border-indigo-400">
             {parsing ? <Sparkles className="h-6 w-6 animate-pulse text-indigo-500" /> : <Upload className="h-6 w-6 text-indigo-500" />}
             <div className="text-sm">
-              <div className="font-medium text-slate-800">{file ? file.name : 'Upload resume (PDF / Word / photo, max 10 MB)'}</div>
+              <div className="font-medium text-slate-800">{file ? file.name : editing ? (candidate.resume_path || candidate.resume_url ? 'CV already attached – choose a file only to replace it' : 'No CV yet – upload one (PDF / Word / photo)') : 'Upload resume (PDF / Word / photo, max 10 MB)'}</div>
               <div className="text-xs text-slate-500">{parsing ? 'Reading resume…' : parsedNote || 'Name, mobile and email are read from the resume automatically. On Submit the CV is saved and scored (AI Score) against the JD.'}</div>
             </div>
             <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.doc,.docx" className="hidden" onChange={(e) => parse(e.target.files[0])} />
@@ -153,9 +181,13 @@ export function CandidateForm({ open, onClose, onSaved, requirementId }) {
         </Field>
         <Field label="SR NO *"><input className="input" value={f.sr_no || ''} onChange={set('sr_no')} inputMode="numeric" /></Field>
         <Field label="Requirement (Inward)">
-          <Select value={f.requirement_id} onChange={set('requirement_id')} placeholder="— General pool —" options={reqs.map((r) => ({ value: r.id, label: `${r.code} · ${r.designation} – ${r.company}` }))} />
+          <Select value={f.requirement_id} onChange={set('requirement_id')} placeholder="— General pool —" options={reqs.map((r) => ({ value: r.id, label: `${r.code} · ${r.designation} – ${r.company}${r.status && r.status !== 'Open' ? ` (${r.status})` : ''}` }))} />
+          <label className="mt-1.5 flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
+            <input type="checkbox" className="h-3.5 w-3.5 accent-indigo-600" checked={allInward} onChange={(e) => setAllInward(e.target.checked)} />
+            Show all inward entries (also Closed / On hold)
+          </label>
         </Field>
-        <Field label="Outward entry date"><div className="input bg-slate-50 text-slate-500">{fmtDate(new Date().toISOString(), false)} (automatic)</div></Field>
+        <Field label="Outward entry date"><div className="input bg-slate-50 text-slate-500">{editing ? fmtDate(candidate.created_at) : `${fmtDate(new Date().toISOString(), false)} (automatic)`}</div></Field>
         <Field label="Name *"><input className="input" value={f.name || ''} onChange={set('name')} /></Field>
         <Field label="Mobile no *"><input className="input" value={f.mobile || ''} onChange={set('mobile')} inputMode="numeric" /></Field>
         {dups.length > 0 && (
@@ -176,4 +208,12 @@ export function CandidateForm({ open, onClose, onSaved, requirementId }) {
       <div className="mt-3"><ErrorBox error={error} /></div>
     </Modal>
   );
+}
+
+/** Edit an outward entry by id: loads the full entry, then opens the outward form in edit mode. */
+export function EditOutward({ id, onClose, onSaved }) {
+  const [c, setC] = useState(null);
+  useEffect(() => { if (id) api(`/candidates/${id}`).then((d) => setC(d.candidate || d)).catch((e) => { toast(e.message, 'error'); onClose(); }); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!id || !c) return null;
+  return <CandidateForm open candidate={c} onClose={() => { setC(null); onClose(); }} onSaved={onSaved} />;
 }

@@ -6,6 +6,7 @@ import { useApi, Spinner, Card, Button, StatusBadge, Badge, Field, ErrorBox, toa
 import { StepTracker, TaskModal } from '../components/workflow';
 import MessageModal from '../components/MessageModal';
 import { INTERVIEW_FORM } from '../public/Apply';
+import { CandidateForm } from '../components/forms';
 
 const FIELDS = [
   ['mobile', 'Mobile'], ['email', 'Email'], ['source', 'Source'], ['consultancy_email', 'Consultancy email'], ['current_company', 'Current company'],
@@ -16,6 +17,7 @@ const FIELDS = [
 export default function CandidateDetail() {
   const { id } = useParams();
   const { data, loading, reload, error } = useApi(`/candidates/${id}`, [id]);
+  const [editOutward, setEditOutward] = useState(false);
   const [task, setTask] = useState(null);
   const [msg, setMsg] = useState(null);
   const [screening, setScreening] = useState(false);
@@ -65,6 +67,7 @@ export default function CandidateDetail() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" icon={Pencil} onClick={() => setEditOutward(true)}>Edit outward entry</Button>
           <Button variant="whatsapp" icon={MessageCircle} onClick={() => setMsg(templateFor || 'x')}>WhatsApp</Button>
           <Button variant="secondary" icon={Mail} onClick={() => setMsg('email')}>Email</Button>
           {['Rejected', 'Dropped', 'Future Hold'].includes(c.status) && ['admin', 'recruiter', 'approver'].includes(auth.user?.role) && <Button variant="secondary" icon={RotateCcw} onClick={reopen}>Re-open</Button>}
@@ -192,6 +195,7 @@ export default function CandidateDetail() {
       </div>
 
       {task && <TaskModal task={{ ...task, title: c.name, record_code: c.code, designation: c.designation, company: c.company }} onClose={() => setTask(null)} onDone={reload} />}
+      {editOutward && <CandidateForm open candidate={c} onClose={() => setEditOutward(false)} onSaved={reload} />}
       {msg && <MessageModal open candidate={c} defaultTemplate={['x', 'email'].includes(msg) ? '' : msg} defaultChannel={msg === 'email' ? 'email' : 'whatsapp'} onClose={() => setMsg(null)} onSent={reload} />}
     </div>
   );

@@ -212,11 +212,23 @@ r.get('/candidates/:id', async (req, res) => {
 });
 
 r.put('/candidates/:id', async (req, res) => {
-  const b = req.body || {};
-  const cols = ['name', 'mobile', 'email', 'source', 'consultancy_email', 'current_company', 'experience_years', 'current_ctc', 'expected_ctc', 'notice_period', 'location',
+  const b = { ...(req.body || {}) };
+  const before = await get('SELECT * FROM candidates WHERE id=?', req.params.id);
+  if (!before) throw httpError(404, 'Candidate not found');
+  if ('name' in b && !String(b.name || '').trim()) throw httpError(400, 'Name is required');
+  if ('mobile' in b) {
+    b.mobile = normMobile(b.mobile);
+    if (b.mobile.length !== 10) throw httpError(400, 'Mobile must be 10 digits');
+  }
+  const cols = ['sr_no', 'name', 'mobile', 'email', 'source', 'consultancy_email', 'current_company', 'experience_years', 'current_ctc', 'expected_ctc', 'notice_period', 'location',
     'qualification', 'skills', 'requirement_id', 'interview_at', 'interviewer', 'joining_date', 'offered_salary', 'resume_url', 'resume_text'];
-  const sets = cols.filter((c) => c in b);
-  if (sets.length) await run(`UPDATE candidates SET ${sets.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...sets.map((c) => (b[c] === '' ? null : b[c])), req.params.id);
+  const sets = cols.filter((c) => c in b && String(b[c] ?? '') !== String(before[c] ?? ''));
+  if (sets.length) {
+    await run(`UPDATE candidates SET ${sets.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...sets.map((c) => (b[c] === '' ? null : b[c])), req.params.id);
+    await logActivity('candidate', Number(req.params.id), 'Outward entry edited', sets.map((c) => `${c}: ${before[c] ?? '—'} → ${b[c] || '—'}`).join(' · ').slice(0, 900), req.user?.id);
+  }
+  // linked to another Inward requirement → score the CV against that JD
+  if (sets.includes('requirement_id') && b.requirement_id) await aiScoreCV(Number(req.params.id), req.user).catch(() => null);
   if (b.interview_at) {
     await run(`UPDATE step_instances SET planned_at=? WHERE entity_type='candidate' AND entity_id=? AND step_code='S07' AND state='pending'`, b.interview_at.replace('T', ' '), req.params.id);
   }

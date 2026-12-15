@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Pencil } from 'lucide-react';
 import { fmtDate, api, fileUrl } from '../api';
 import { useApi, Tabs, Spinner, Empty, Select, Modal, Button, Badge, toast } from './ui';
 import { TaskModal, FLOW_STATUS } from './workflow';
-import { useMasters } from './forms';
+import { useMasters, EditOutward } from './forms';
 
 // FMS-26 sheet layout: one row per record, every step has PLANNED · ACTUAL · STATUS · DELAY columns.
 const LINK = { requirement: '/requirements/', candidate: '/candidates/', onboarding: '/onboarding/' };
@@ -110,6 +111,7 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
   const { names } = useMasters();
   const { data, loading, reload } = useApi(`/fms/${stage}?status=${status}&source=${encodeURIComponent(source)}&company=${encodeURIComponent(company)}&q=${encodeURIComponent(q)}&limit=${limit}`, [stage, status, source, company, q, limit]);
   const [task, setTask] = useState(null);
+  const [editId, setEditId] = useState(null); // outward entry being edited
   const open = (row, s) => {
     const c = row.cells[s.code];
     setTask({ ...c, step_code: s.code, step_name: s.full, short_name: s.name, options: s.options, fields: s.fields, no: s.no, title: row.name, record_code: row.code, designation: row.designation, company: row.company });
@@ -155,8 +157,9 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
                 <tr key={row.id} className="hover:bg-sky-50/50">
                   {split ? <>
                     <td className="sticky left-0 z-[5] w-[84px] border-b border-r border-slate-300 bg-white px-2 py-1.5"><Link className="link font-semibold" to={LINK[data.entity_type] + row.id}>{row.code}</Link></td>
-                    <td className="sticky left-[84px] z-[5] w-[190px] border-b border-r border-slate-300 bg-white px-2 py-1.5">
-                      <div className="max-w-[180px] truncate font-medium text-slate-800" title={row.name}>{row.name}</div>
+                    <td className="group/name sticky left-[84px] z-[5] w-[190px] border-b border-r border-slate-300 bg-white px-2 py-1.5">
+                      <button onClick={() => setEditId(row.id)} title="Edit outward entry" className="absolute right-1 top-1 rounded p-1 text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-indigo-700 focus:opacity-100 group-hover/name:opacity-100"><Pencil className="h-3.5 w-3.5" /></button>
+                      <div className="max-w-[165px] truncate font-medium text-slate-800" title={row.name}>{row.name}</div>
                       <div className="max-w-[180px] truncate text-[11px] text-slate-500">{[row.designation, row.source, row.status].filter(Boolean).join(' · ')}</div>
                     </td>
                     <td className="sticky left-[274px] z-[5] w-[78px] border-b border-r-2 border-slate-300 border-r-slate-600 bg-[#f4f1fb] px-2 py-1.5 text-center"><AiScoreCell row={row} onDone={reload} /></td>
@@ -177,6 +180,7 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
         </div>
       )}
       {task && <TaskModal task={task} onClose={() => setTask(null)} onDone={reload} />}
+      {editId && <EditOutward id={editId} onClose={() => setEditId(null)} onSaved={reload} />}
     </>
   );
 }
