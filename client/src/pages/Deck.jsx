@@ -769,7 +769,7 @@ export default function Deck() {
           <Logo />
           <div className="mt-5 flex items-center gap-2.5 text-[17px] font-bold text-slate-900"><Users className="h-5 w-5 text-slate-800" />Recruitment Deck – 2026</div>
           <div className="mt-2.5 flex items-center gap-2.5 text-[13px] text-slate-700"><CalendarDays className="h-4 w-4" />Weeks: Mon → Sun</div>
-          {data?.duplicates > 0 && <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-medium text-slate-700 ring-1 ring-emerald-100" title="Same person entered more than once for the same requirement is counted once"><CheckCircle2 className="h-4 w-4 text-emerald-600" />{data.duplicates} duplicates counted once</div>}
+          {data?.duplicates > 0 && <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-medium text-slate-700 ring-1 ring-emerald-100" title="Same person (mobile + name) entered twice for the same requirement on the same day is counted once. Re-sending on another day counts as a new outward."><CheckCircle2 className="h-4 w-4 text-emerald-600" />{data.duplicates} duplicates counted once</div>}
         </div>
         <nav className="relative z-[1] flex gap-3 overflow-x-auto px-4 pb-4 lg:flex-col lg:gap-4 lg:overflow-visible lg:pb-28">
           {GROUPS.map((g) => (
