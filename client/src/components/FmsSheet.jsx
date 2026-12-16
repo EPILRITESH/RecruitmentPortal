@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil } from 'lucide-react';
+import { Pencil, MessageCircle } from 'lucide-react';
 import { fmtDate, api, fileUrl } from '../api';
 import { useApi, Tabs, Spinner, Empty, Select, Modal, Button, Badge, toast } from './ui';
-import { TaskModal, FLOW_STATUS } from './workflow';
+import { TaskModal, FLOW_STATUS, InterviewFormPanel } from './workflow';
 import { useMasters, EditOutward } from './forms';
+import MessageModal from './MessageModal';
 
 // FMS-26 sheet layout: one row per record, every step has PLANNED · ACTUAL · STATUS · DELAY columns.
 const LINK = { requirement: '/requirements/', candidate: '/candidates/', onboarding: '/onboarding/' };
@@ -82,7 +83,19 @@ export function SheetLegend() {
   );
 }
 
-function Cells({ f, onOpen }) {
+// Step 6 already done: show what the candidate filled in the interview form
+function FormViewer({ instId, title, onClose }) {
+  const [form, setForm] = useState(null);
+  const load = () => api(`/tasks/${instId}/form`).then(setForm).catch(() => setForm({ form_at: null, form_data: {} }));
+  useEffect(() => { load(); }, [instId]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Modal open wide onClose={onClose} title={`Step 6 · Interview form – ${title}`} footer={<Button onClick={onClose}>Close</Button>}>
+      <InterviewFormPanel form={form} reload={load} done />
+    </Modal>
+  );
+}
+
+function Cells({ f, onOpen, onWhatsApp, onView }) {
   const st = f?.status || 'na';
   const pending = st === 'progress' || st === 'late';
   const label = st === 'done' || st === 'rejected' ? (f.result || FLOW_STATUS[st].label) : FLOW_STATUS[st].label.replace(' (late)', '');
@@ -92,8 +105,11 @@ function Cells({ f, onOpen }) {
     <td key="p" className={`${b} border-l-2 border-l-slate-500 ${st === 'na' ? 'text-slate-300' : ''}`}>{f?.planned_at ? fmtDate(f.planned_at) : ''}</td>,
     <td key="a" className={`${b} border-l border-l-slate-200`}>{f?.actual_at ? fmtDate(f.actual_at) : ''}</td>,
     <td key="s" className={`${b} border-l border-l-slate-200 p-0.5`}>
-      <span onClick={pending ? onOpen : undefined} title={pending ? 'Click to update this step' : undefined}
-        className={`block rounded px-1.5 py-0.5 text-center text-[11px] font-semibold ${tone} ${pending ? 'cursor-pointer underline' : ''}`}>{label}</span>
+      <span className="flex items-center gap-1">
+        <span onClick={pending ? onOpen : onView && st !== 'na' && st !== 'pending' ? onView : undefined} title={pending ? 'Click to update this step' : onView ? 'Click to see the interview form' : undefined}
+          className={`block flex-1 rounded px-1.5 py-0.5 text-center text-[11px] font-semibold ${tone} ${pending || (onView && st !== 'na' && st !== 'pending') ? 'cursor-pointer underline' : ''}`}>{label}</span>
+        {pending && onWhatsApp && <button onClick={onWhatsApp} title="Send interview form on WhatsApp" className="rounded p-0.5 text-[#1ebe5b] hover:bg-emerald-50"><MessageCircle className="h-4 w-4" /></button>}
+      </span>
     </td>,
     <td key="d" className={`${b} border-l border-l-slate-200 text-center tabular-nums ${f?.delay_days > 0 ? 'bg-rose-200 font-semibold text-rose-800' : 'text-slate-400'}`}>
       {f?.delay_days > 0 ? f.delay_days : f?.delay_days === 0 ? '0' : ''}
@@ -112,6 +128,8 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
   const { data, loading, reload } = useApi(`/fms/${stage}?status=${status}&source=${encodeURIComponent(source)}&company=${encodeURIComponent(company)}&q=${encodeURIComponent(q)}&limit=${limit}`, [stage, status, source, company, q, limit]);
   const [task, setTask] = useState(null);
   const [editId, setEditId] = useState(null); // outward entry being edited
+  const [waFor, setWaFor] = useState(null); // Step 6: send the interview form link on WhatsApp
+  const [viewForm, setViewForm] = useState(null); // Step 6 done: see the filled form
   const open = (row, s) => {
     const c = row.cells[s.code];
     setTask({ ...c, step_code: s.code, step_name: s.full, short_name: s.name, options: s.options, fields: s.fields, no: s.no, title: row.name, record_code: row.code, designation: row.designation, company: row.company });
@@ -169,7 +187,8 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
                     <div className="max-w-[210px] truncate font-medium text-slate-800">{row.name}</div>
                     <div className="max-w-[210px] truncate text-[11px] text-slate-500">{[row.designation !== row.name ? row.designation : null, row.source, row.status].filter(Boolean).join(' · ')}</div>
                   </td>}
-                  {data.steps.map((s) => <Cells key={s.code} f={row.flow[s.code]} onOpen={() => open(row, s)} />)}
+                  {data.steps.map((s) => <Cells key={s.code} f={row.flow[s.code]} onOpen={() => open(row, s)} onWhatsApp={stage === 'outward' && s.code === 'S06' ? () => setWaFor(row) : undefined}
+                    onView={stage === 'outward' && s.code === 'S06' && row.cells.S06?.id ? () => setViewForm({ id: row.cells.S06?.id, title: `${row.code} · ${row.name}` }) : undefined} />)}
                 </tr>
               ))}
             </tbody>
@@ -180,6 +199,8 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
         </div>
       )}
       {task && <TaskModal task={task} onClose={() => setTask(null)} onDone={reload} />}
+      {viewForm?.id && <FormViewer instId={viewForm.id} title={viewForm.title} onClose={() => setViewForm(null)} />}
+      {waFor && <MessageModal open candidate={waFor} defaultTemplate="apply_form" defaultChannel="whatsapp" onClose={() => setWaFor(null)} />}
       {editId && <EditOutward id={editId} onClose={() => setEditId(null)} onSaved={reload} />}
     </>
   );

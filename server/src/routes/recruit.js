@@ -44,6 +44,15 @@ r.get('/tasks/summary', async (req, res) => {
     ...(await rescueCounts(req.user, nowS.slice(0, 10))),
   });
 });
+// Step 6 window: the candidate's interview form (answers, if filled) + what is needed to send the link
+r.get('/tasks/:id/form', async (req, res) => {
+  const inst = await get('SELECT entity_type, entity_id FROM step_instances WHERE id=?', req.params.id);
+  if (!inst || inst.entity_type !== 'candidate') throw httpError(404, 'Step not found');
+  const c = await get(`SELECT c.id, c.code, c.name, c.mobile, c.email, c.apply_token, c.form_at, c.form_data, c.resume_path, c.resume_url, r.designation, r.company
+    FROM candidates c LEFT JOIN requirements r ON r.id=c.requirement_id WHERE c.id=?`, inst.entity_id);
+  if (!c) throw httpError(404, 'Candidate not found');
+  res.json({ ...c, form_data: c.form_data ? JSON.parse(c.form_data) : {} });
+});
 r.post('/tasks/:id/complete', async (req, res) => {
   const inst = await completeStep(Number(req.params.id), req.body || {}, req.user);
   res.json(inst);

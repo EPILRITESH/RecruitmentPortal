@@ -23,7 +23,7 @@ function csv(rows) {
   a.href = URL.createObjectURL(blob); a.download = `interview-forms-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
 }
 
-function Files({ r, className = '' }) {
+export function Files({ r, className = '' }) {
   const a = r.form_data || {};
   return (
     <div className={`flex flex-wrap gap-x-3 gap-y-1 text-sm ${className}`}>
@@ -31,6 +31,29 @@ function Files({ r, className = '' }) {
       {!r.resume_path && r.resume_url && <a className="link inline-flex items-center gap-1" href={r.resume_url} target="_blank" rel="noreferrer"><Link2 className="h-3.5 w-3.5" />Resume link</a>}
       {a.typing_file && <a className="link inline-flex items-center gap-1" href={fileUrl(a.typing_file)} target="_blank" rel="noreferrer"><FileText className="h-3.5 w-3.5" />Typing test</a>}
       {a.disc_file && <a className="link inline-flex items-center gap-1" href={fileUrl(a.disc_file)} target="_blank" rel="noreferrer"><FileText className="h-3.5 w-3.5" />DISC test</a>}
+    </div>
+  );
+}
+
+// answers of one filled interview form, grouped by section (also used in the Step 6 update window)
+export function FormAnswers({ r }) {
+  const a = r.form_data || {};
+  return (
+    <div className="space-y-5">
+      {INTERVIEW_FORM.filter((sec) => sec.fields.some(([k]) => a[k])).map((sec) => (
+        <div key={sec.title}>
+          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-indigo-700">{sec.title}</div>
+          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+            {sec.fields.filter(([k]) => a[k]).map(([k, label]) => (
+              <div key={k}><dt className="text-xs text-slate-400">{label}</dt><dd className="whitespace-pre-wrap text-slate-800">{a[k]}</dd></div>
+            ))}
+          </dl>
+        </div>
+      ))}
+      <div>
+        <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-indigo-700">Attachments</div>
+        <Files r={r} />
+      </div>
     </div>
   );
 }

@@ -1,6 +1,39 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { MessageCircle, Copy, CheckCircle2, Clock, RefreshCw } from 'lucide-react';
 import { api, fmtDate } from '../api';
 import { Modal, Button, Field, ErrorBox, Badge, toast } from './ui';
+import MessageModal from './MessageModal';
+import { FormAnswers } from '../pages/InterviewForms';
+
+// Step 6: the candidate's interview form – answers when filled, otherwise send the link on WhatsApp
+export function InterviewFormPanel({ form, reload, done }) {
+  const [msg, setMsg] = useState(false);
+  if (!form) return <div className="mb-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-500">Loading interview form…</div>;
+  const link = `${window.location.origin}/apply/${form.apply_token}`;
+  return (
+    <div className="mb-4">
+      {form.form_at ? (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
+          <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4" />Interview form filled on {fmtDate(form.form_at)}</div>
+          <div className="max-h-[45vh] overflow-auto rounded-lg bg-white p-3 ring-1 ring-emerald-100"><FormAnswers r={form} /></div>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-amber-800"><Clock className="h-4 w-4" />{done ? 'No interview form answers in the portal' : 'Interview form not filled yet'}</div>
+          <p className="mt-1 text-xs text-amber-700">{done
+            ? `Step 6 was marked by hand, but ${form.name} has not submitted the interview form in the portal. Send the link to get the answers.`
+            : `"Filled" can be chosen only after ${form.name} submits the form. When the candidate submits it, Step 6 is marked Filled automatically.`}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" variant="whatsapp" icon={MessageCircle} onClick={() => setMsg(true)} disabled={!form.mobile}>Send form on WhatsApp{form.mobile ? ` (${form.mobile})` : ''}</Button>
+            <Button size="sm" variant="secondary" icon={Copy} onClick={() => { navigator.clipboard.writeText(link); toast('Form link copied'); }}>Copy link</Button>
+            <Button size="sm" variant="secondary" icon={RefreshCw} onClick={reload}>Check again</Button>
+          </div>
+        </div>
+      )}
+      {msg && <MessageModal open candidate={form} defaultTemplate="apply_form" defaultChannel="whatsapp" onClose={() => setMsg(false)} />}
+    </div>
+  );
+}
 
 export function delayText(hours) {
   if (hours == null) return '';
@@ -111,7 +144,12 @@ export function TaskModal({ task, onClose, onDone, extra }) {
   const [data, setData] = useState({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const isForm = task?.step_code === 'S06' && task?.id;
+  const [form, setForm] = useState(null);
+  const loadForm = () => api(`/tasks/${task.id}/form`).then(setForm).catch(() => setForm({ form_at: null, form_data: {} }));
+  useEffect(() => { if (isForm) loadForm(); }, [isForm, task?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!task) return null;
+  const blocked = (v) => isForm && v === 'Form Filled' && !form?.form_at; // cannot mark Filled before the form is submitted
 
   const submit = async () => {
     if (!result) return setError('Choose a result');
@@ -125,7 +163,7 @@ export function TaskModal({ task, onClose, onDone, extra }) {
   };
 
   return (
-    <Modal open onClose={onClose} title={`Step ${task.no || task.step_code?.slice(1)} · ${task.step_name}`}
+    <Modal open wide={!!isForm} onClose={onClose} title={`Step ${task.no || task.step_code?.slice(1)} · ${task.step_name}`}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={submit} loading={saving} disabled={!result}>Save & move to next step</Button></>}>
       {task.title && (
         <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
@@ -135,11 +173,12 @@ export function TaskModal({ task, onClose, onDone, extra }) {
         </div>
       )}
       {extra}
+      {isForm && <InterviewFormPanel form={form} reload={loadForm} />}
       <div className="label">Result</div>
       <div className="mb-4 flex flex-wrap gap-2">
         {task.options.map((o) => (
-          <button key={o.value} onClick={() => setResult(o.value)}
-            className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${result === o.value
+          <button key={o.value} onClick={() => setResult(o.value)} disabled={blocked(o.value)} title={blocked(o.value) ? 'Candidate has not filled the interview form yet' : undefined}
+            className={`rounded-lg border px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${result === o.value
               ? o.color === 'red' ? 'border-rose-500 bg-rose-50 text-rose-700' : o.color === 'amber' ? 'border-amber-500 bg-amber-50 text-amber-800' : o.color === 'slate' ? 'border-slate-500 bg-slate-100 text-slate-700' : 'border-emerald-500 bg-emerald-50 text-emerald-700'
               : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}>
             {o.label}
