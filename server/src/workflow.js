@@ -251,11 +251,6 @@ export async function completeStep(instanceId, { result, remark, data = {} }, us
     }
 
     const { entity_type, entity_id } = inst;
-    // Step 6 can be marked "Filled" only once the candidate has actually submitted the interview form
-    if (inst.step_code === 'S06' && result === 'Form Filled' && entity_type === 'candidate') {
-      const c = await get('SELECT form_at FROM candidates WHERE id=?', entity_id);
-      if (!c?.form_at) throw httpError(400, 'Interview form is not filled yet – send the form link to the candidate on WhatsApp');
-    }
     await applyFieldData(entity_type, entity_id, data);
 
     // Rescheduled interview: keep the step open with a new planned date

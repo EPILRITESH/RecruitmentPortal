@@ -6,7 +6,7 @@ import { requireAuth, requireRole } from '../auth.js';
 import { startWorkflow, completeStep, listTasks, tracker, attachFlow, replanOnboarding, httpError, autoCompleteStep } from '../workflow.js';
 import { runAutomations } from '../automation.js';
 import { createCandidate, normMobile, aiScoreCV } from '../candidates.js';
-import { generateJD, parseCV, draftMessage, askAssistant } from '../ai.js';
+import { generateJD, parseCV, draftMessage, askAssistant, imageToText } from '../ai.js';
 import { fillTemplate, candidateVars, sendWhatsApp, sendEmail } from '../notify.js';
 import { saveUpload } from '../storage.js';
 import { dashboardData } from './reports.js';
@@ -181,11 +181,22 @@ r.post('/candidates/parse-cv', memUpload.single('resume'), async (req, res) => {
   res.json(out);
 });
 
-r.post('/candidates', upload.single('resume'), async (req, res) => {
+// CV + (for a PDF whose text cannot be read) a picture of its pages drawn by the browser → read by the vision model
+const cvUpload = upload.fields([{ name: 'resume', maxCount: 1 }, { name: 'resume_image', maxCount: 1 }]);
+async function pageImageText(req) {
+  const img = req.files?.resume_image?.[0];
+  if (!img) return null;
+  try { return await imageToText(img.buffer, img.mimetype); } catch (e) { console.error('[cv] page image', e.message); return null; }
+}
+r.post('/candidates', cvUpload, async (req, res) => {
+  req.file = req.files?.resume?.[0];
   const b = req.body || {};
   if (!b.name || !b.mobile || !b.source) throw httpError(400, 'Name, mobile and candidate from are required');
   if ((b.channel || 'manual') === 'manual' && !req.file && !b.resume_url) throw httpError(400, 'Attach the resume');
+  if ((b.channel || 'manual') === 'manual' && !b.requirement_id) throw httpError(400, 'Choose the Requirement (Inward) – the AI Score compares the CV with its JD');
   const resume_path = await saveUpload(req.file);
+  const pageText = await pageImageText(req);
+  if (pageText) b.resume_text = pageText;
   // the outward form waits for the AI Score (CV vs JD) so it can show it right after saving; bulk channels score in the background
   const out = await createCandidate(b, { user: req.user, channel: b.channel || 'manual', force: b.force === '1' || b.force === true, resume_path, scoreNow: (b.channel || 'manual') === 'manual' });
   if (out.duplicate) throw httpError(409, `Duplicate: this mobile is already added for this requirement (${out.existing.code}, ${out.existing.status})`);
@@ -244,10 +255,11 @@ r.put('/candidates/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-r.post('/candidates/:id/resume', upload.single('resume'), async (req, res) => {
+r.post('/candidates/:id/resume', cvUpload, async (req, res) => {
+  req.file = req.files?.resume?.[0];
   if (!req.file) throw httpError(400, 'No file');
   const file = await saveUpload(req.file);
-  await run('UPDATE candidates SET resume_path=?, resume_text=NULL WHERE id=?', file, req.params.id);
+  await run('UPDATE candidates SET resume_path=?, resume_text=? WHERE id=?', file, await pageImageText(req), req.params.id);
   const ai = await aiScoreCV(Number(req.params.id), req.user).catch((e) => ({ error: e.message })); // new CV → new AI Score
   res.json({ ok: true, file, ai });
 });

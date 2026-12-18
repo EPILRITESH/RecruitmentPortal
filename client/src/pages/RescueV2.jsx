@@ -200,11 +200,9 @@ export default function RescueV2({ board: boardKey = 'recruitment' }) {
       </div>
 
       {(loading && !data) || !rescue ? <Spinner /> : <div key={tab}>
-        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mb-6 grid grid-cols-2 gap-3">
           {stat(tab === 'pc' ? 'Verification pending' : 'Pending (selected dates)', stageRows(tab).length, 'bg-[#c8e6c9]', () => setK('show')(''))}
           {stat('Late steps (Rescue)', late.length, 'bg-[#fff2cc]', () => setK('show')('late'))}
-          {stat('Follow-ups due', late.filter((x) => x.follow_due).length, late.some((x) => x.follow_due) ? 'bg-[#ffcdd2]' : 'bg-white', () => setK('show')('due'))}
-          {stat('Late – not followed up', late.filter((x) => !x.follow1_at).length, 'bg-[#b2ebf2]', () => setK('show')('none'))}
         </div>
 
         {!f.step && rows.length > 0 && <p className="mb-2 text-sm text-slate-600">To mark steps as done with checkboxes, first choose a step in the yellow <b>Step Code</b> filter.</p>}

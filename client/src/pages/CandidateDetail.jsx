@@ -6,7 +6,7 @@ import { useApi, Spinner, Card, Button, StatusBadge, Badge, Field, ErrorBox, toa
 import { StepTracker, TaskModal } from '../components/workflow';
 import MessageModal from '../components/MessageModal';
 import { INTERVIEW_FORM } from '../public/Apply';
-import { CandidateForm } from '../components/forms';
+import { CandidateForm, pdfPageImage } from '../components/forms';
 
 const FIELDS = [
   ['mobile', 'Mobile'], ['email', 'Email'], ['source', 'Source'], ['consultancy_email', 'Consultancy email'], ['current_company', 'Current company'],
@@ -48,6 +48,7 @@ export default function CandidateDetail() {
   };
   const uploadResume = async (f) => {
     const form = new FormData(); form.append('resume', f);
+    const img = await pdfPageImage(f); if (img) form.append('resume_image', img);
     await api(`/candidates/${id}/resume`, { method: 'POST', form }); toast('Resume uploaded'); reload();
   };
 

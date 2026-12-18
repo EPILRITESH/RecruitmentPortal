@@ -4,6 +4,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { run, now, setting } from './db.js';
+import { deflateSync } from 'node:zlib';
+import { getDocumentProxy, extractText, extractImages } from 'unpdf';
 
 export const AGENTS = {
   jd: 'JD Generator Agent',
@@ -115,13 +117,60 @@ export async function imageToText(buffer, mimetype = 'image/jpeg') {
   return text;
 }
 
-/** Resume file (PDF / Word / text) -> plain text, with Cloudflare's free toMarkdown. Used by the CV-vs-JD AI Score. */
+// --- tiny PNG encoder (raw pixels from a PDF image -> PNG for the vision model) ---
+const CRC = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
+const crc32 = (buf) => { let c = -1; for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 0xff] ^ (c >>> 8); return (c ^ -1) >>> 0; };
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const td = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td));
+  return Buffer.concat([len, td, crc]);
+}
+/** raw 8-bit pixels (1 = gray, 3 = RGB, 4 = RGBA) -> PNG; big pages are scaled down so the photo stays small */
+function toPng({ data, width, height, channels }) {
+  const ch = channels || Math.round(data.length / (width * height));
+  const step = Math.max(1, Math.ceil(Math.sqrt((width * height) / 1.6e6)));
+  const w = Math.floor(width / step), h = Math.floor(height / step);
+  const out = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    const row = y * (w * 3 + 1);
+    for (let x = 0; x < w; x++) {
+      const i = ((y * step) * width + x * step) * ch;
+      const o = row + 1 + x * 3;
+      if (ch < 3) { out[o] = out[o + 1] = out[o + 2] = data[i]; } else { out[o] = data[i]; out[o + 1] = data[i + 1]; out[o + 2] = data[i + 2]; }
+    }
+  }
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2; // 8-bit RGB
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk('IHDR', ihdr), pngChunk('IDAT', deflateSync(out)), pngChunk('IEND', Buffer.alloc(0))]);
+}
+
+/** PDF -> text. Reads the text layer; a scanned PDF (only a photo inside) is read by the vision model. */
+async function pdfToText(buffer) {
+  const pdf = await getDocumentProxy(new Uint8Array(buffer));
+  const { text } = await extractText(pdf, { mergePages: true });
+  if (String(text).replace(/\s+/g, '').length >= 80) return String(text);
+  // scanned CV: take the biggest picture of the first pages and read it
+  let best = null;
+  for (let p = 1; p <= Math.min(pdf.numPages, 2); p++) {
+    for (const img of await extractImages(pdf, p).catch(() => [])) if (!best || img.width * img.height > best.width * best.height) best = img;
+  }
+  if (best && best.width * best.height > 120000) return imageToText(toPng(best), 'image/png');
+  return String(text || '');
+}
+
+/** Resume file (PDF / Word / text) -> plain text. PDFs are read directly; Word (and PDFs that fail) with Cloudflare's toMarkdown. */
 export async function resumeToText(buffer, mimetype = '') {
   if (/^text\//.test(mimetype)) return buffer.toString('utf8');
-  if (!workersAI) throw new Error('Reading CV files needs Cloudflare Workers AI');
   const isPdf = /pdf/.test(mimetype) || buffer.subarray(0, 4).toString() === '%PDF';
   const isWord = /word|officedocument|msword|rtf|opendocument/.test(mimetype) || buffer.subarray(0, 2).toString() === 'PK';
   if (!isPdf && !isWord) throw new Error(`CV file type not supported (${mimetype || 'unknown'}) – PDF or Word needed`);
+  if (isPdf) {
+    try {
+      const t = await pdfToText(buffer);
+      if (t.replace(/\s+/g, '').length >= 80) return t.trim();
+    } catch (e) { console.error('[cv] pdf read', e.message); }
+  }
+  if (!workersAI) throw new Error('Reading CV files needs Cloudflare Workers AI');
   const out = await workersAI.toMarkdown({ name: isPdf ? 'resume.pdf' : 'resume.docx', blob: new Blob([buffer], { type: isPdf ? 'application/pdf' : mimetype || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }) });
   const r = Array.isArray(out) ? out[0] : out;
   if (r?.format === 'error' || !r?.data) throw new Error(`Could not read the CV${r?.error ? `: ${r.error}` : ''}`);

@@ -75,6 +75,35 @@ export function RequirementForm({ open, onClose, onSaved, initial }) {
 /** Outward form – same fields as the old Google Form. The resume fills name / mobile / email by itself. */
 // Outward form: add a candidate, or edit an existing outward entry (pass `candidate`)
 const EDIT_FIELDS = ['sr_no', 'requirement_id', 'name', 'mobile', 'source', 'consultancy_email', 'email'];
+/** A PDF CV whose text cannot be read (scanned, or "Print to PDF" that turned letters into drawings):
+ *  the browser draws its first pages into one picture, so the server can read it with the AI vision model. */
+export async function pdfPageImage(file) {
+  if (!file || !(/pdf/i.test(file.type) || /\.pdf$/i.test(file.name))) return null;
+  try {
+    const { getDocumentProxy, extractText } = await import('unpdf');
+    const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
+    const { text } = await extractText(pdf, { mergePages: true });
+    if (String(text).replace(/\s+/g, '').length >= 80) return null; // normal PDF – the server reads its text
+    const pages = [];
+    for (let i = 1; i <= Math.min(2, pdf.numPages); i++) {
+      const page = await pdf.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(2, 1100 / base.width) });
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      pages.push(c);
+    }
+    if (!pages.length) return null;
+    const out = document.createElement('canvas');
+    out.width = Math.max(...pages.map((c) => c.width)); out.height = pages.reduce((h, c) => h + c.height, 0);
+    const octx = out.getContext('2d'); octx.fillStyle = '#fff'; octx.fillRect(0, 0, out.width, out.height);
+    let y = 0; for (const c of pages) { octx.drawImage(c, 0, y); y += c.height; }
+    const blob = await new Promise((res) => out.toBlob(res, 'image/jpeg', 0.82));
+    return blob ? new File([blob], 'cv-page.jpg', { type: 'image/jpeg' }) : null;
+  } catch { return null; }
+}
+
 export function CandidateForm({ open, onClose, onSaved, requirementId, candidate }) {
   const { names, masters } = useMasters();
   const editing = !!candidate;
@@ -133,7 +162,11 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
       if (!String(f.name || '').trim()) throw new Error('Name is required');
       await api(`/candidates/${candidate.id}`, { method: 'PUT', body: Object.fromEntries(EDIT_FIELDS.map((k) => [k, f[k] ?? ''])) });
       let ai = null;
-      if (file) { const form = new FormData(); form.append('resume', file); ai = (await api(`/candidates/${candidate.id}/resume`, { method: 'POST', form })).ai; }
+      if (file) {
+        const form = new FormData(); form.append('resume', file);
+        const img = await pdfPageImage(file); if (img) form.append('resume_image', img);
+        ai = (await api(`/candidates/${candidate.id}/resume`, { method: 'POST', form })).ai;
+      }
       toast(`${candidate.code} updated${ai?.score != null ? ` · new AI Score ${ai.score}/100 (${ai.verdict})` : ''}`);
       onSaved?.(); onClose();
     } catch (e) { setError(e.message); } finally { setBusy(false); }
@@ -144,9 +177,11 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
     setBusy(true); setError(null);
     try {
       if (!file) throw new Error('Attach the resume');
+      if (!f.requirement_id) throw new Error('Choose the Requirement (Inward) – the AI Score compares the CV with its JD');
       const form = new FormData();
       Object.entries(f).forEach(([k, v]) => v != null && v !== '' && form.append(k, v));
       form.append('resume', file);
+      const img = await pdfPageImage(file); if (img) form.append('resume_image', img);
       if (force) form.append('force', '1');
       const r = await api('/candidates', { method: 'POST', form });
       // the CV is scored against the requirement's JD while saving
@@ -161,8 +196,8 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
   };
 
   return (
-    <Modal open={open} onClose={onClose} wide title={editing ? `Edit outward entry – ${candidate.code}` : 'Outward form (Add candidate)'}
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => save(false)} loading={busy}>{busy ? (file ? 'Saving & scoring CV…' : 'Saving…') : editing ? 'Save changes' : 'Submit'}</Button></>}>
+    <Modal open={open} onClose={onClose} wide sticky title={editing ? `Edit outward entry – ${candidate.code}` : 'Outward form (Add candidate)'}
+      footer={<><Button onClick={() => save(false)} loading={busy}>{busy ? (file ? 'Saving & scoring CV…' : 'Saving…') : editing ? 'Save changes' : 'Submit'}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={editing ? 'Resume (optional – upload to replace the CV)' : 'Resume attached *'} className="sm:col-span-2">
           <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/50 p-4 hover:border-indigo-400">
@@ -175,8 +210,8 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
           </label>
         </Field>
         <Field label="SR NO *"><input className="input" value={f.sr_no || ''} onChange={set('sr_no')} inputMode="numeric" /></Field>
-        <Field label="Requirement (Inward)">
-          <RequirementSelect reqs={reqs} value={f.requirement_id} onChange={set('requirement_id')} />
+        <Field label={editing ? 'Requirement (Inward)' : 'Requirement (Inward) *'}>
+          <RequirementSelect reqs={reqs} value={f.requirement_id} onChange={set('requirement_id')} placeholder={editing ? '— General pool —' : '— Select requirement —'} />
           <p className="mt-1 text-[11px] text-slate-500">All inward entries are listed – Open first, then Closed / On hold.</p>
         </Field>
         <Field label="Outward entry date"><div className="input bg-slate-50 text-slate-500">{editing ? fmtDate(candidate.created_at) : `${fmtDate(new Date().toISOString(), false)} (automatic)`}</div></Field>

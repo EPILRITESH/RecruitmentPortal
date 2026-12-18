@@ -70,17 +70,18 @@ export function Card({ title, actions, children, className = '', bodyClass = 'p-
   );
 }
 
-export function Modal({ open, onClose, title, children, footer, wide }) {
+export function Modal({ open, onClose, title, children, footer, wide, sticky }) {
   useEffect(() => {
     if (!open) return;
+    if (sticky) return; // closes only with the cross button
     const h = (e) => e.key === 'Escape' && onClose?.();
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [open, onClose]);
+  }, [open, onClose, sticky]);
   if (!open) return null;
   // rendered on <body> so a modal opened from a sticky table cell is never hidden behind the table
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-[6vh] text-left font-normal normal-case" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+    <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-[6vh] text-left font-normal normal-case" onMouseDown={(e) => !sticky && e.target === e.currentTarget && onClose?.()}>
       <div className={`w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} rounded-xl bg-white shadow-xl`}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
           <h3 className="font-semibold text-slate-800">{title}</h3>
