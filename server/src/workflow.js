@@ -371,14 +371,8 @@ async function applyOutcome(step, opt, inst, data, user, remark) {
       await run(`UPDATE onboardings SET status='Joined' WHERE id=?`, entity_id);
       await run(`UPDATE candidates SET status='Joined' WHERE id=?`, onb.candidate_id);
       const c = await get('SELECT requirement_id FROM candidates WHERE id=?', onb.candidate_id);
-      if (c?.requirement_id) {
-        await run('UPDATE requirements SET filled=filled+1 WHERE id=?', c.requirement_id);
-        const r = await get('SELECT filled, openings FROM requirements WHERE id=?', c.requirement_id);
-        if (r.filled >= r.openings) {
-          await run(`UPDATE requirements SET status='Closed', closed_at=? WHERE id=?`, now(), c.requirement_id);
-          await cancelPending('requirement', c.requirement_id);
-        }
-      }
+      // count the joinee; the requirement (Inward) is closed only by hand, never automatically
+      if (c?.requirement_id) await run('UPDATE requirements SET filled=filled+1 WHERE id=?', c.requirement_id);
       break;
     }
     case 'not_joined':
