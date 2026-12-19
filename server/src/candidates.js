@@ -42,6 +42,13 @@ export async function createCandidate(b, opts = {}) {
     b.resume_text || null, crypto.randomBytes(9).toString('base64url'), opts.channel || 'manual', opts.user?.id ?? null, now());
   const id = Number(x.lastInsertRowid);
   await startWorkflow('candidate', id);
+  // interview form already filled on the common link (before this outward entry) → attach it
+  const sub = await get(`SELECT * FROM form_submissions WHERE mobile=? AND candidate_id IS NULL AND form_at >= datetime('now', '-60 days') ORDER BY form_at DESC LIMIT 1`, mobile).catch(() => null);
+  if (sub) {
+    const fd = JSON.parse(sub.form_data || '{}');
+    await attachForm(id, fd, sub.form_at, { completeS06: false, resumePath: opts.resume_path ? null : fd.resume_file || null, log: 'Interview form attached (filled earlier on the common link)' });
+    await run('UPDATE form_submissions SET candidate_id=? WHERE mobile=? AND candidate_id IS NULL', id, mobile);
+  }
   await logActivity('candidate', id, opts.channel && opts.channel !== 'manual' ? `Applied via ${opts.channel}` : 'Candidate added', `Source: ${source}`, opts.user?.id);
   await runAutomations('candidate.created', { candidate_id: id });
   const hasCv = !!(opts.resume_path || /^https?:/.test(b.resume_url || ''));
@@ -50,6 +57,33 @@ export async function createCandidate(b, opts = {}) {
     background(aiScoreCV(id, opts.user));
   } else if (opts.autoScreen !== false && (await setting('auto_screen', 'score')) !== 'off') background(autoScreen(id));
   return { id, code };
+}
+
+/**
+ * Put interview-form answers on a candidate: form_data + form_at, the main answers also fill the
+ * candidate's columns (only where empty-safe), the resume, and Step 6 is completed if it is waiting.
+ */
+export async function attachForm(candidateId, a, at, { resumePath = null, completeS06 = true, log = 'Candidate filled the interview form' } = {}) {
+  const num = (v) => { const n = parseFloat(String(v || '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : null; };
+  const cols = {
+    email: a.email, location: a.address, qualification: a.qualification, current_company: a.last_company, current_ctc: a.current_salary,
+    expected_ctc: a.expected_salary, notice_period: a.notice_period, experience_years: a.fresher_experienced === 'Fresher' ? 0 : num(a.last_company_experience),
+  };
+  const keys = Object.keys(cols);
+  await run(`UPDATE candidates SET ${keys.map((k) => `${k}=COALESCE(?,${k})`).join(',')}, form_data=?, form_at=? WHERE id=?`,
+    ...keys.map((k) => (cols[k] === '' || cols[k] == null ? null : cols[k])), JSON.stringify(a), at || now(), candidateId);
+  if (resumePath) {
+    await run('UPDATE candidates SET resume_path=?, resume_text=NULL WHERE id=?', resumePath, candidateId);
+    background(aiScoreCV(candidateId)); // CV from the interview form → AI Score against the JD
+  }
+  if (log) await logActivity('candidate', candidateId, log, [resumePath && 'resume', a.typing_file && 'typing test', a.disc_file && 'DISC test'].filter(Boolean).join(', ') || null, null);
+  if (completeS06) {
+    const s6 = await get(`SELECT id FROM step_instances WHERE entity_type='candidate' AND entity_id=? AND step_code='S06' AND state='pending'`, candidateId);
+    if (s6) {
+      const { completeStep } = await import('./workflow.js');
+      await completeStep(s6.id, { result: 'Form Filled', remark: 'Interview form filled by candidate' }, null);
+    }
+  }
 }
 
 /** Score the candidate; in "decide" mode also complete Step 4 when the score is clear. */

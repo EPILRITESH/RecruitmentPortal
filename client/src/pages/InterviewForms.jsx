@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, FileText, Link2, Download, Copy, ExternalLink, Eye } from 'lucide-react';
-import { fmtDate, fileUrl } from '../api';
+import { Search, FileText, Link2, Download, Copy, ExternalLink, Eye, Share2, MessageCircle } from 'lucide-react';
+import { api, fmtDate, fileUrl } from '../api';
 import { useApi, Spinner, Empty, Button, PageHeader, Modal, Tabs, Badge, toast } from '../components/ui';
 import { INTERVIEW_FORM } from '../public/Apply';
 
@@ -9,6 +9,46 @@ import { INTERVIEW_FORM } from '../public/Apply';
 const ALL_FIELDS = INTERVIEW_FORM.flatMap((s) => s.fields.map(([k, label]) => [k, label]));
 const short = (l) => l.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\?$/, '').trim();
 const applyLink = (t) => `${window.location.origin}/apply/${t}`;
+export const commonFormLink = () => `${window.location.origin}/interview-form`;
+
+// One common interview-form link (like the old Google Form) – copy it or send it on WhatsApp.
+// Answers are matched to the outward entry by the mobile number the candidate enters.
+export function CommonFormLinkButton({ size, variant = 'secondary' }) {
+  const [open, setOpen] = useState(false);
+  const [mobile, setMobile] = useState('');
+  const link = commonFormLink();
+  const text = `Please fill the interview form for EPIL: ${link}`;
+  const wa = (m) => `https://wa.me/${m ? `91${m}` : ''}?text=${encodeURIComponent(text)}`;
+  const m10 = mobile.replace(/\D/g, '').slice(-10);
+  return (
+    <>
+      <Button size={size} variant={variant} icon={Share2} onClick={() => setOpen(true)}>Interview form link</Button>
+      {open && (
+        <Modal open onClose={() => setOpen(false)} title="Common interview form link"
+          footer={<Button onClick={() => setOpen(false)}>Close</Button>}>
+          <p className="mb-3 text-sm text-slate-500">One link for every candidate (in place of the Google Form). The form is matched to the outward entry by the mobile number the candidate enters, and Step 6 is marked “Form Filled” automatically. If there is no outward entry yet, it waits under “Not linked” and is attached when the entry is made.</p>
+          <div className="flex items-center gap-2">
+            <input className="input flex-1 font-mono text-sm" readOnly value={link} onFocus={(e) => e.target.select()} />
+            <Button variant="secondary" icon={Copy} onClick={() => { navigator.clipboard.writeText(link); toast('Link copied'); }}>Copy</Button>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <a href={wa('')} target="_blank" rel="noreferrer"><Button variant="secondary" icon={MessageCircle}>Share on WhatsApp</Button></a>
+            <a href={link} target="_blank" rel="noreferrer"><Button variant="ghost" icon={ExternalLink}>Open form</Button></a>
+          </div>
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <div className="mb-1.5 text-sm font-medium text-slate-700">Send to a mobile number</div>
+            <div className="flex items-center gap-2">
+              <input className="input flex-1" inputMode="numeric" placeholder="10-digit mobile" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+              {m10.length === 10
+                ? <a href={wa(m10)} target="_blank" rel="noreferrer"><Button icon={MessageCircle}>Send on WhatsApp</Button></a>
+                : <Button icon={MessageCircle} disabled>Send on WhatsApp</Button>}
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
 
 function csv(rows) {
   const cols = [['code', 'Candidate Code'], ['name', 'Name'], ['mobile', 'Mobile'], ['designation', 'Designation'], ['company', 'Company'], ['source', 'Candidate From'], ['form_at', 'Filled On']];
@@ -62,7 +102,7 @@ function FormView({ r, onClose }) {
   const a = r.form_data;
   return (
     <Modal open wide onClose={onClose} title={`Interview form – ${r.name}`}
-      footer={<><Link to={`/candidates/${r.id}`}><Button variant="secondary" icon={ExternalLink}>Open candidate</Button></Link><Button onClick={onClose}>Close</Button></>}>
+      footer={<>{r.code !== 'Not linked' && <Link to={`/candidates/${r.id}`}><Button variant="secondary" icon={ExternalLink}>Open candidate</Button></Link>}<Button onClick={onClose}>Close</Button></>}>
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
         <span>{r.code}</span><span>{r.mobile}</span><span>{r.designation}{r.company ? ` · ${r.company}` : ''}</span><span>Filled {fmtDate(r.form_at)}</span>
       </div>
@@ -92,21 +132,27 @@ export default function InterviewForms() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [view, setView] = useState(null);
-  const { data, loading } = useApi(`/interview-forms?q=${encodeURIComponent(q)}&from=${from}&to=${to}`, [q, from, to]);
+  const { data, loading, reload } = useApi(`/interview-forms?q=${encodeURIComponent(q)}&from=${from}&to=${to}`, [q, from, to]);
   const filled = data?.filled || [];
   const waiting = data?.waiting || [];
+  const unlinked = data?.unlinked || [];
+  const link = async (r) => {
+    const code = window.prompt(`Link the form of ${r.name} (${r.mobile}) to which outward entry? Enter the code, e.g. OUT-3301`);
+    if (!code) return;
+    try { const x = await api(`/interview-forms/submissions/${r.id}/link`, { method: 'POST', body: { code } }); toast(`Linked to ${x.code}`); reload(); } catch (e) { toast(e.message, 'error'); }
+  };
 
   return (
     <div>
       <PageHeader title="Interview Forms" subtitle="Answers candidates submit on their interview form link (Step 6 – Interview Form Filled / Resume Attached). Step 6 is completed automatically when a form comes in."
-        actions={tab === 'filled' && filled.length > 0 && <Button variant="secondary" icon={Download} onClick={() => csv(filled)}>Export (Excel / CSV)</Button>} />
+        actions={<><CommonFormLinkButton variant="primary" />{tab === 'filled' && filled.length > 0 && <Button variant="secondary" icon={Download} onClick={() => csv(filled)}>Export (Excel / CSV)</Button>}</>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Tabs value={tab} onChange={setTab} tabs={[{ value: 'filled', label: 'Filled forms', count: filled.length }, { value: 'waiting', label: 'Waiting to fill', count: waiting.length }]} />
+        <Tabs value={tab} onChange={setTab} tabs={[{ value: 'filled', label: 'Filled forms', count: filled.length }, { value: 'waiting', label: 'Waiting to fill', count: waiting.length }, { value: 'unlinked', label: 'Not linked', count: unlinked.length }]} />
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input className="input !pl-9" placeholder="Search name, mobile, code, designation, company…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        {tab === 'filled' && (
+        {tab !== 'waiting' && (
           <div className="flex items-center gap-2 text-sm text-slate-500">
             <input type="date" className="input !w-auto" value={from} onChange={(e) => setFrom(e.target.value)} title="Filled from" />
             to<input type="date" className="input !w-auto" value={to} onChange={(e) => setTo(e.target.value)} title="Filled to" />
@@ -135,6 +181,33 @@ export default function InterviewForms() {
                     <td className="td text-sm">{a.notice_period || '—'}</td>
                     <td className="td" onClick={(e) => e.stopPropagation()}><Files r={r} /></td>
                     <td className="td"><Button size="sm" variant="ghost" icon={Eye} onClick={() => setView(r)}>View</Button></td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+          </div>
+        )
+      ) : tab === 'unlinked' ? (
+        !unlinked.length ? <Empty text="Every form is linked to an outward entry." /> : (
+          <div className="card overflow-x-auto">
+            <div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">Forms filled (common link / old Google Form) whose mobile number has no outward entry. They are attached automatically when an outward entry with the same mobile is made – or link one by hand.</div>
+            <table className="w-full">
+              <thead><tr><th className="th">Filled on</th><th className="th">Name</th><th className="th">Position</th><th className="th">Qualification</th><th className="th">Fresher / Exp.</th><th className="th">Source</th><th className="th" /></tr></thead>
+              <tbody>{unlinked.map((r) => {
+                const a = r.form_data;
+                const row = { ...r, code: 'Not linked', resume_path: a.resume_file };
+                return (
+                  <tr key={r.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setView(row)}>
+                    <td className="td whitespace-nowrap text-xs text-slate-500">{fmtDate(r.form_at)}</td>
+                    <td className="td"><div className="text-sm font-medium text-slate-800">{r.name}</div><div className="text-xs text-slate-400">{r.mobile}</div></td>
+                    <td className="td text-sm">{a.position || '—'}</td>
+                    <td className="td text-sm">{a.qualification || '—'}</td>
+                    <td className="td text-sm">{a.fresher_experienced || '—'}</td>
+                    <td className="td text-xs text-slate-500">{r.source}</td>
+                    <td className="td whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <Button size="sm" variant="ghost" icon={Eye} onClick={() => setView(row)}>View</Button>
+                      <Button size="sm" variant="secondary" icon={Link2} onClick={() => link(r)}>Link to outward</Button>
+                    </td>
                   </tr>
                 );
               })}</tbody>

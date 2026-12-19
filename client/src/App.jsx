@@ -32,6 +32,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/apply/:token" element={<Apply />} />
+        <Route path="/interview-form" element={<Apply />} />
         <Route path="/feedback/:token" element={<Feedback />} />
         <Route element={<Private><Layout /></Private>}>
           <Route path="/" element={<Deck />} />

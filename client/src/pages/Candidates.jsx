@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, Download, LayoutList, Columns3, FileSpreadsheet } from 'lucide-react';
 import { exportUrl, fmtDate } from '../api';
+import { CommonFormLinkButton } from './InterviewForms';
 import { useApi, Spinner, Empty, Button, PageHeader, Select, StatusBadge, Tabs, Badge } from '../components/ui';
 import { CandidateForm, useMasters } from '../components/forms';
 import { StepStrip, StepLegend } from '../components/workflow';
@@ -62,6 +63,7 @@ export default function Candidates() {
     <div>
       <PageHeader title="Outward – Candidates" subtitle={mode === 'sheet' ? 'Outward FMS – every candidate with all steps 4–14: Planned, Actual, Status and Delay (days).' : 'Every candidate from every source. Duplicate mobiles are flagged automatically.'}
         actions={<>
+          <CommonFormLinkButton />
           <a href={exportUrl('candidates')}><Button variant="secondary" icon={Download}>Export</Button></a>
           <Button variant="secondary" icon={FileSpreadsheet} onClick={() => setModal('import')}>Import candidates</Button>
           <Button icon={Plus} onClick={() => setOpen(true)}>Add candidate</Button>

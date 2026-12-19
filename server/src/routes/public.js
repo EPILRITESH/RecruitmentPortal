@@ -1,9 +1,9 @@
 // Public (no login) pages: candidate interview form (personal link), joinee feedback, inbound webhook.
 // These replace the Google Forms that candidates used to fill.
 import { Router } from 'express';
-import { get, run, now, logActivity, setting } from '../db.js';
+import { get, all, run, now, logActivity, setting } from '../db.js';
 import { completeStep, httpError } from '../workflow.js';
-import { createCandidate, aiScoreCV, background } from '../candidates.js';
+import { createCandidate, attachForm, normMobile } from '../candidates.js';
 import { upload } from './recruit.js';
 import { saveUpload } from '../storage.js';
 
@@ -30,22 +30,36 @@ r.post('/apply/:token', formUpload, async (req, res) => {
   const old = c.form_data ? JSON.parse(c.form_data) : {};
   const fileOf = (k) => req.files?.[k]?.[0];
   for (const k of ['typing', 'disc']) if (fileOf(k)) a[`${k}_file`] = await saveUpload(fileOf(k)); else if (old[`${k}_file`]) a[`${k}_file`] = old[`${k}_file`];
-  const num = (v) => { const n = parseFloat(String(v || '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : null; };
-  const cols = {
-    email: a.email, location: a.address, qualification: a.qualification, current_company: a.last_company, current_ctc: a.current_salary,
-    expected_ctc: a.expected_salary, notice_period: a.notice_period, experience_years: a.fresher_experienced === 'Fresher' ? 0 : num(a.last_company_experience),
-  };
-  const keys = Object.keys(cols);
-  await run(`UPDATE candidates SET ${keys.map((k) => `${k}=COALESCE(?,${k})`).join(',')}, form_data=?, form_at=? WHERE id=?`,
-    ...keys.map((k) => (cols[k] === '' || cols[k] == null ? null : cols[k])), JSON.stringify(a), now(), c.id);
-  if (fileOf('resume')) {
-    await run('UPDATE candidates SET resume_path=?, resume_text=NULL WHERE id=?', await saveUpload(fileOf('resume')), c.id);
-    background(aiScoreCV(c.id)); // CV from the interview form → AI Score against the JD
-  }
-  await logActivity('candidate', c.id, 'Candidate filled the interview form', [fileOf('resume') && 'resume', a.typing_file && 'typing test', a.disc_file && 'DISC test'].filter(Boolean).join(', ') || null, null);
-  // auto-complete Step 6 if it is waiting (the "reminder machine" stamps itself)
-  const s6 = await get(`SELECT id FROM step_instances WHERE entity_type='candidate' AND entity_id=? AND step_code='S06' AND state='pending'`, c.id);
-  if (s6) await completeStep(s6.id, { result: 'Form Filled', remark: 'Interview form filled by candidate' }, null);
+  const resumePath = fileOf('resume') ? await saveUpload(fileOf('resume')) : null;
+  await attachForm(c.id, a, now(), { resumePath });
+  await run('INSERT INTO form_submissions(mobile, name, form_data, form_at, candidate_id, source, created_at) VALUES(?,?,?,?,?,?,?)',
+    normMobile(a.contact || c.mobile), a.employee_name || c.name, JSON.stringify(a), now(), c.id, 'Personal link', now());
+  res.json({ ok: true });
+});
+
+// ---- common interview form link (one link for everyone, shared by HR like the old Google Form) ----
+// The answers are matched to the outward entry by mobile number; if there is none yet, they wait in
+// form_submissions and are attached automatically when the outward entry is made.
+r.get('/interview-form', async (req, res) => res.json({ company: await setting('company_name', 'EPIL Group'), files: {}, has_resume: false }));
+r.post('/interview-form', formUpload, async (req, res) => {
+  let a = {};
+  try { a = JSON.parse(req.body?.answers || '{}'); } catch { throw httpError(400, 'Form data could not be read'); }
+  const mobile = normMobile(a.contact);
+  if (!String(a.employee_name || '').trim() || mobile.length !== 10) throw httpError(400, 'Please enter your name and a 10-digit mobile number');
+  const fileOf = (k) => req.files?.[k]?.[0];
+  for (const k of ['typing', 'disc']) if (fileOf(k)) a[`${k}_file`] = await saveUpload(fileOf(k));
+  const resumePath = fileOf('resume') ? await saveUpload(fileOf('resume')) : null;
+  if (resumePath) a.resume_file = resumePath;
+  a.source = 'Common interview form link';
+  const at = now();
+  const cands = await all(`SELECT c.id, c.form_at, EXISTS(SELECT 1 FROM step_instances s WHERE s.entity_type='candidate' AND s.entity_id=c.id AND s.step_code='S06' AND s.state='pending') AS s06
+    FROM candidates c WHERE substr(replace(replace(c.mobile,' ',''),'-',''), -10)=? ORDER BY c.created_at DESC, c.id DESC`, mobile);
+  // every outward entry of this mobile that is waiting for the form; else the latest one
+  let targets = cands.filter((c) => c.s06 || !c.form_at);
+  if (!targets.length && cands.length) targets = [cands[0]];
+  for (const c of targets) await attachForm(c.id, a, at, { resumePath });
+  await run('INSERT INTO form_submissions(mobile, name, form_data, form_at, candidate_id, source, created_at) VALUES(?,?,?,?,?,?,?)',
+    mobile, String(a.employee_name).trim(), JSON.stringify(a), at, targets[0]?.id ?? null, 'Common link', at);
   res.json({ ok: true });
 });
 

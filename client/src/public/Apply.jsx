@@ -65,6 +65,8 @@ const TESTS = [
 
 export default function Apply() {
   const { token } = useParams();
+  // no token = the common link (/interview-form) that HR shares with everyone
+  const url = token ? `/public/apply/${token}` : '/public/interview-form';
   const [info, setInfo] = useState(null);
   const [f, setF] = useState({});
   const [files, setFiles] = useState({});
@@ -73,11 +75,11 @@ export default function Apply() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    api(`/public/apply/${token}`).then((d) => {
+    api(url).then((d) => {
       setInfo(d);
-      setF({ employee_name: d.name, contact: d.mobile, email: d.email || '', position: d.designation || '', ...(d.form_data || {}) });
+      setF(token ? { employee_name: d.name, contact: d.mobile, email: d.email || '', position: d.designation || '', ...(d.form_data || {}) } : {});
     }).catch((e) => setError(e.message));
-  }, [token]);
+  }, [url]);
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
@@ -89,7 +91,7 @@ export default function Apply() {
       for (const sec of INTERVIEW_FORM) if (!sec.when || sec.when(f)) for (const [k] of sec.fields) if (f[k] != null && f[k] !== '') answers[k] = f[k];
       form.append('answers', JSON.stringify(answers));
       for (const [k, v] of Object.entries(files)) if (v) form.append(k, v);
-      await api(`/public/apply/${token}`, { method: 'POST', form });
+      await api(url, { method: 'POST', form });
       setDone(true);
       window.scrollTo(0, 0);
     } catch (err) { setError(err.message); } finally { setBusy(false); }
@@ -99,7 +101,7 @@ export default function Apply() {
   if (!info) return <Spinner />;
   const sections = INTERVIEW_FORM.filter((s) => !s.when || s.when(f));
   return (
-    <PublicShell title={`Interview form – ${info.designation || 'Job opening'}`} subtitle={info.company}>
+    <PublicShell title={token ? `Interview form – ${info.designation || 'Job opening'}` : 'Interview form'} subtitle={info.company}>
       {done ? (
         <div className="card p-8 text-center"><CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" /><h2 className="mt-3 text-lg font-semibold">Thank you, {f.employee_name || info.name}!</h2><p className="mt-1 text-sm text-slate-500">Your form is received. Our HR team will call you for the interview.</p></div>
       ) : (
