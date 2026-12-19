@@ -61,7 +61,7 @@ export const STEP_DEFS = [
     options: [{ value: 'Joined', label: 'Joined & Inducted', color: 'green', outcome: 'joined', next: ['S17', 'S24', 'S25', 'S22'] },
       { value: 'Not Joined', label: 'Did not join', color: 'red', outcome: 'not_joined' }] },
   { code: 'S17', no: 17, stage: 'onboarding', name: 'Training', short_name: 'Training', doer_role: 'hr', how: 'Buddy + HOD', tat_days: 6,
-    options: [{ value: 'Done', label: 'Done', color: 'green', next: 'S18' }] },
+    options: [{ value: 'Done', label: 'Done', color: 'green', next: 'S18' }, { value: 'Left', label: 'Left', color: 'red', outcome: 'left' }] },
   { code: 'S18', no: 18, stage: 'onboarding', name: "Joining Form & Documentation & Company's Accessories Provided", short_name: 'Joining Docs & Accessories', doer_role: 'hr', how: 'Checklist', tat_days: 6,
     options: [{ value: 'Done', label: 'Done', color: 'green', next: 'S19' }] },
   { code: 'S19', no: 19, stage: 'onboarding', name: '6 Day Follow-up', short_name: '6 Day Follow-up', doer_role: 'hr', how: 'Call / Meeting', tat_days: 6,
