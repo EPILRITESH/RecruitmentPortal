@@ -1,6 +1,6 @@
 import RequirementSelect from './RequirementSelect';
 import { useEffect, useState } from 'react';
-import { Sparkles, Upload, AlertTriangle } from 'lucide-react';
+import { Upload, AlertTriangle } from 'lucide-react';
 import { api, fmtDate } from '../api';
 import { Modal, Button, Field, Select, ErrorBox, toast } from './ui';
 
@@ -112,8 +112,6 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
   const [otherSrc, setOtherSrc] = useState(false);
   const [file, setFile] = useState(null);
   const [dups, setDups] = useState([]);
-  const [parsing, setParsing] = useState(false);
-  const [parsedNote, setParsedNote] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -122,7 +120,7 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
     if (!open) return;
     if (editing) {
       setF(Object.fromEntries(EDIT_FIELDS.map((k) => [k, candidate[k] ?? ''])));
-      setFile(null); setError(null); setParsedNote(null);
+      setFile(null); setError(null);
     } else api('/candidates/next-sr').then((x) => setF((y) => ({ ...y, sr_no: y.sr_no || x.sr_no })));
   }, [open, candidate?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -140,21 +138,8 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
     if (src?.email) setF((x) => ({ ...x, consultancy_email: src.email }));
   }, [f.source, masters]);
 
-  const parse = async (fl) => {
-    setFile(fl);
-    if (!fl || editing) return; // when editing, a new CV only replaces the file (and is scored again)
-    setParsing(true); setParsedNote(null);
-    try {
-      const form = new FormData(); form.append('resume', fl);
-      const p = await api('/candidates/parse-cv', { method: 'POST', form });
-      setF((x) => ({
-        ...x, name: p.name || x.name, mobile: p.mobile || x.mobile, email: p.email || x.email, current_company: p.current_company || x.current_company,
-        experience_years: p.experience_years || x.experience_years, qualification: p.qualification || x.qualification, location: p.location || x.location,
-        skills: p.skills?.length ? p.skills.join(', ') : x.skills, resume_text: p.summary,
-      }));
-      setParsedNote(p._mode !== 'offline' ? '✨ Name, mobile and email filled from the resume – please check.' : p.summary);
-    } catch (e) { setParsedNote(e.message); } finally { setParsing(false); }
-  };
+  // CV is only attached – nothing is auto-filled from it (fields are typed by hand)
+  const parse = (fl) => setFile(fl || null);
 
   const saveEdit = async () => {
     setBusy(true); setError(null);
@@ -201,10 +186,10 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={editing ? 'Resume (optional – upload to replace the CV)' : 'Resume attached *'} className="sm:col-span-2">
           <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/50 p-4 hover:border-indigo-400">
-            {parsing ? <Sparkles className="h-6 w-6 animate-pulse text-indigo-500" /> : <Upload className="h-6 w-6 text-indigo-500" />}
+            <Upload className="h-6 w-6 text-indigo-500" />
             <div className="text-sm">
               <div className="font-medium text-slate-800">{file ? file.name : editing ? (candidate.resume_path || candidate.resume_url ? 'CV already attached – choose a file only to replace it' : 'No CV yet – upload one (PDF / Word / photo)') : 'Upload resume (PDF / Word / photo, max 10 MB)'}</div>
-              <div className="text-xs text-slate-500">{parsing ? 'Reading resume…' : parsedNote || 'Name, mobile and email are read from the resume automatically. On Submit the CV is saved and scored (AI Score) against the JD.'}</div>
+              <div className="text-xs text-slate-500">{'On Submit the CV is saved and scored (AI Score) against the JD. Fill name, mobile and other details below.'}</div>
             </div>
             <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.doc,.docx" className="hidden" onChange={(e) => parse(e.target.files[0])} />
           </label>
@@ -230,7 +215,7 @@ export function CandidateForm({ open, onClose, onSaved, requirementId, candidate
           {otherSrc && <input className="input mt-2" value={f.source || ''} onChange={set('source')} placeholder="Where did the candidate come from?" autoFocus />}
         </Field>
         <Field label="Email-id of job consultancy"><input className="input" value={f.consultancy_email || ''} onChange={set('consultancy_email')} /></Field>
-        <Field label="Candidate email (from resume)" className="sm:col-span-2"><input className="input" value={f.email || ''} onChange={set('email')} /></Field>
+        <Field label="Candidate email" className="sm:col-span-2"><input className="input" value={f.email || ''} onChange={set('email')} /></Field>
       </div>
       <div className="mt-3"><ErrorBox error={error} /></div>
     </Modal>
