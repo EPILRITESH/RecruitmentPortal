@@ -1,5 +1,5 @@
-// EPIL Portal – WorkIndia capture: finds candidates on the open page and shows them for checking before sending.
-// Works without knowing WorkIndia's page design: every block with ONE mobile number is one candidate.
+// EPIL Portal – WorkIndia & Apna capture: finds candidates on the open page and shows them for checking before sending.
+// Works without knowing the job portal's page design: every block with ONE mobile number is one candidate.
 (() => {
   if (window.__epilCapture) return;
 
@@ -50,10 +50,10 @@
     const cv = el?.querySelector?.('a[href*=".pdf" i], a[href*="resume" i], a[href*="/cv" i], a[download]')
       || [...(el?.querySelectorAll?.('a[href]') || [])].find((a) => /resume|cv|download/i.test(a.innerText || ''));
     if (cv?.href && /^https?:/.test(cv.href)) c.resume_url = cv.href;
-    // WorkIndia's own id (if the block carries one) → the portal skips repeats
+    // the job portal's own id (if the block carries one) → the portal skips repeats
     const idEl = el?.closest?.('[data-id],[data-candidate-id],[data-user-id],[data-applicant-id]') || el?.querySelector?.('[data-id],[data-candidate-id],[data-user-id],[data-applicant-id]');
     const ext = idEl && (idEl.dataset.candidateId || idEl.dataset.applicantId || idEl.dataset.userId || idEl.dataset.id);
-    if (ext) c.external_id = `wi-${ext}`;
+    if (ext) c.external_id = `${/apna\.co$/i.test(location.hostname) ? 'apna' : 'wi'}-${ext}`;
     for (const k of Object.keys(c)) if (c[k] == null || c[k] === '') delete c[k];
     return c;
   }
@@ -90,7 +90,7 @@
     return [parse(text, el)];
   }
 
-  // ---- the checking panel (in a shadow root so WorkIndia's styles do not mix in) ----
+  // ---- the checking panel (in a shadow root so the job portal's styles do not mix in) ----
   const call = (m) => new Promise((r) => chrome.runtime.sendMessage(m, r));
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   let host;
@@ -125,7 +125,7 @@
           <td>${esc([c.experience_years != null ? `${c.experience_years} yrs` : '', c.current_ctc, c.location, c.qualification].filter(Boolean).join(' · ')) || '—'}</td>
           <td>${c.resume_url ? '✔' : '—'}</td></tr>`).join('')}
         </tbody></table>` : `<div class="warn">No candidate with a mobile number was found on this page.<br><br>
-          • Open the WorkIndia page where the applicants' mobile numbers are visible (press “View number” first if needed), then scan again.<br>
+          • Open the WorkIndia / Apna page where the applicants' mobile numbers are visible, then scan again.<br>
           • Or select one candidate's details with the mouse → right-click → <b>Send selected candidate to EPIL Portal</b>.</div>`}
       </div>
       ${list.length ? `<div class="f"><select><option value="">Requirement (Inward) – loading…</option></select><button class="go">Send</button></div>` : ''}

@@ -162,7 +162,7 @@ export default function IntakeQueue({ onImport }) {
   return (
     <div>
       <div className="mb-3 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-sm text-indigo-900">
-        Applicants captured automatically (job-portal capture, webhook, Excel, CVs) wait here. Check each one – or tick many – and move them to Outward. Nothing reaches the Outward sheet until it is checked here. WorkIndia: use the one-click extension (Settings → <a className="underline" href="/settings">WorkIndia → portal</a>).
+        Applicants captured automatically (job-portal capture, webhook, Excel, CVs) wait here. Check each one – or tick many – and move them to Outward. Nothing reaches the Outward sheet until it is checked here. WorkIndia / Apna: use the one-click extension (Settings → <a className="underline" href="/settings">WorkIndia & Apna → portal</a>).
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <Tabs value={status} onChange={setStatus} tabs={[{ value: 'pending', label: 'To check', count: counts.pending || 0 }, { value: 'approved', label: 'Moved to Outward', count: counts.approved || 0 }, { value: 'rejected', label: 'Rejected', count: counts.rejected || 0 }]} />

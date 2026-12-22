@@ -98,18 +98,18 @@ function General() {
           <input className="input font-mono text-xs" readOnly value={f.inbound_url || ''} onFocus={(e) => e.target.select()} />
         </Field>
       </Card>
-      <Card title="WorkIndia → portal (Chrome extension)" actions={<a href="/downloads/epil-workindia-extension.zip" download><Button size="sm" icon={Download}>Download extension</Button></a>}>
-        <p className="mb-3 text-sm text-slate-600">On the WorkIndia employer page, one click sends the applicants (name, mobile, experience, salary, place, CV) to <b>Outward → Review queue</b>. HR checks them there and submits them to Outward.</p>
+      <Card title="WorkIndia & Apna → portal (Chrome extension)" actions={<a href="/downloads/epil-jobportal-extension.zip" download><Button size="sm" icon={Download}>Download extension</Button></a>}>
+        <p className="mb-3 text-sm text-slate-600">On the WorkIndia or Apna (apnaHire) employer page, one click sends the applicants (name, mobile, experience, salary, place, CV) to <b>Outward → Review queue</b>. HR checks them there and submits them to Outward.</p>
         <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-700">
-          <li>Click <b>Download extension</b> and unzip the file (right-click → Extract All). Keep the folder <code>epil-workindia-extension</code> – do not delete it.</li>
+          <li>Click <b>Download extension</b> and unzip the file (right-click → Extract All). Keep the folder <code>epil-jobportal-extension</code> – do not delete it.</li>
           <li>In Chrome open <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>) and switch on <b>Developer mode</b> (top right).</li>
-          <li>Click <b>Load unpacked</b> and choose the <code>epil-workindia-extension</code> folder. Pin the green <b>E</b> icon from the puzzle-piece menu.</li>
+          <li>Click <b>Load unpacked</b> and choose the <code>epil-jobportal-extension</code> folder. Pin the green <b>E</b> icon from the puzzle-piece menu.</li>
           <li>Click the <b>E</b> icon → paste this URL → <b>Save & test connection</b> (it should say Connected ✔):
             <div className="mt-1 flex gap-2"><input className="input font-mono text-xs" readOnly value={f.inbound_url || ''} onFocus={(e) => e.target.select()} />
               <Button size="sm" variant="secondary" icon={Copy} onClick={() => { navigator.clipboard.writeText(f.inbound_url || ''); toast('Copied'); }}>Copy</Button></div></li>
-          <li><b>Once per job:</b> log in to WorkIndia → open the job's applicants page → <b>E</b> → <b>Save this page for auto</b> → choose the requirement. (On the WorkIndia jobs list, the <b>E</b> icon can also find every job's applicants link – “save them all for auto”.)</li>
-          <li><b>Every day:</b> <b>E</b> → <b>Fetch all now</b> – every saved job is read and new applicants go to the review queue. Or tick <b>Auto fetch every 30 min</b> – it then runs by itself while Chrome is open and WorkIndia is logged in (a notification shows how many came).</li>
-          <li>Numbers hidden on the list? Open the candidate, select their details with the mouse → right-click → <b>Send selected candidate to EPIL Portal</b>. The extension never presses “View number” (that may use WorkIndia credits).</li>
+          <li><b>Once per job:</b> log in to WorkIndia / apnaHire → open the job's applicants page → <b>E</b> → <b>Save this page for auto</b> → choose the requirement. (On the jobs list page, the <b>E</b> icon can also find every job's applicants link – “save them all for auto”.)</li>
+          <li><b>Every day:</b> <b>E</b> → <b>Fetch all now</b> – every saved job is read and new applicants go to the review queue. Or tick <b>Auto fetch every 30 min</b> – it then runs by itself while Chrome is open and WorkIndia / Apna are logged in (a notification shows how many came).</li>
+          <li>Numbers hidden on the list? Open the candidate, select their details with the mouse → right-click → <b>Send selected candidate to EPIL Portal</b>. The extension never presses “View number” (that may use WorkIndia / Apna credits). “Candidate from” is set by itself: WORK INDIA or APNA JOB.</li>
         </ol>
       </Card>
     </div>

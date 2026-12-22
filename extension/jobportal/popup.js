@@ -19,7 +19,7 @@ const guessReq = (text) => {
 async function render() {
   const st = (await call({ type: 'state' })).data;
   $('n').textContent = st.pages.length;
-  $('pages').innerHTML = st.pages.length ? st.pages.map((p) => `<div class="pg"><div class="l"><div>${esc(p.label)}</div>
+  $('pages').innerHTML = st.pages.length ? st.pages.map((p) => `<div class="pg"><div class="l"><div>${p.platform ? `<b>${esc(p.platform)}</b> · ` : ''}${esc(p.label)}</div>
       <select data-id="${p.id}" style="margin-top:3px">${reqOptions(null, p.job_code)}</select></div>
       <button class="x" data-del="${p.id}" title="Remove">×</button></div>`).join('') : 'None yet – open a job\'s applicants page and press “Save this page for auto”.';
   $('pages').className = st.pages.length ? '' : 'muted';
@@ -38,13 +38,14 @@ async function init() {
   if (!s.inboundUrl) { $('setup').open = true; msg('First paste the Inbound URL from the portal (Settings) and press “Save & test connection”.', 'err'); }
   else { const r = await call({ type: 'requirements' }); if (r.ok) reqs = r.data; else msg(`Not connected: ${r.error}`, 'err'); }
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id || !/^https?:/.test(tab.url || '')) $('here').textContent = 'Open a WorkIndia page to scan or save it.';
+  if (!tab?.id || !/^https?:/.test(tab.url || '')) $('here').textContent = 'Open a WorkIndia or Apna (apnaHire) page to scan or save it.';
   else {
     const r = await call({ type: 'pageInfo', tabId: tab.id });
     info = r.ok ? r.data : null;
     if (!info) $('here').textContent = 'This page cannot be read.';
     else {
-      $('here').innerHTML = `${info.found ? `<b class="ok">${info.found} candidate${info.found > 1 ? 's' : ''} with mobile number</b> on this page.` : 'No candidate with a mobile number on this page.'}`
+      const plat = info.platform ? `<b>${esc(info.platform)}</b> page · ` : '<span class="err">Not a WorkIndia / Apna page – “Candidate from” will be empty.</span><br>';
+      $('here').innerHTML = plat + `${info.found ? `<b class="ok">${info.found} candidate${info.found > 1 ? 's' : ''} with mobile number</b> on this page.` : 'No candidate with a mobile number on this page.'}`
         + (info.jobLinks.length ? `<br>${info.jobLinks.length} job applicant link${info.jobLinks.length > 1 ? 's' : ''} found – <a href="#" id="addjobs">save them all for auto</a>` : '');
       if ($('addjobs')) $('addjobs').onclick = (e) => { e.preventDefault(); showJobs(); };
     }
@@ -74,13 +75,13 @@ $('save').onclick = async () => {
   msg(r.ok ? `Connected ✔ ${r.data.length} open requirements` : `Not connected: ${r.error}`, r.ok ? 'ok' : 'err');
 };
 $('scan').onclick = async () => {
-  if (!tab?.id) return msg('Open the WorkIndia page first.', 'err');
+  if (!tab?.id) return msg('Open the WorkIndia / Apna page first.', 'err');
   const r = await call({ type: 'scan', tabId: tab.id });
   if (!r.ok) return msg(r.error, 'err');
   window.close();
 };
 $('savepage').onclick = () => {
-  if (!info) return msg('Open the WorkIndia applicants page first.', 'err');
+  if (!info) return msg('Open the WorkIndia / Apna applicants page first.', 'err');
   $('savebox').style.display = 'block';
   $('savereq').innerHTML = reqOptions(null, guessReq(`${info.heading} ${info.title}`));
 };

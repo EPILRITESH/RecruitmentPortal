@@ -1,6 +1,13 @@
-// EPIL Portal – WorkIndia capture (background).
-// • talks to the portal (the WorkIndia page itself cannot, because of CORS)
-// • "Fetch all now" / Auto mode: opens every saved WorkIndia applicants page in a background tab, reads it, sends new applicants
+// EPIL Portal – WorkIndia & Apna capture (background).
+// • talks to the portal (the job-portal page itself cannot, because of CORS)
+// • "Fetch all now" / Auto mode: opens every saved applicants page (WorkIndia / Apna) in a background tab, reads it, sends new applicants
+
+// which job portal a page belongs to → "Candidate from" in the portal (names as in portal Masters)
+const PLATFORMS = [
+  { re: /(^|\.)workindia\.in$/i, name: 'WORK INDIA', short: 'WorkIndia' },
+  { re: /(^|\.)apna\.co$/i, name: 'APNA JOB', short: 'Apna' },
+];
+const platformOf = (url) => { try { const h = new URL(url).hostname; return PLATFORMS.find((p) => p.re.test(h)) || null; } catch { return null; } };
 const store = {
   get: (k) => new Promise((r) => chrome.storage.local.get(k, (x) => r(x[k]))),
   set: (o) => new Promise((r) => chrome.storage.local.set(o, r)),
@@ -16,7 +23,7 @@ async function portal(path, opts = {}) {
   return j;
 }
 
-// CV on WorkIndia needs the HR login cookie → download it here and upload the file with the candidate
+// CV on WorkIndia / Apna needs the HR login cookie → download it here and upload the file with the candidate
 async function fetchCv(url) {
   try {
     const res = await fetch(url, { credentials: 'include' });
@@ -35,17 +42,17 @@ async function remember(keys) {
   await store.set({ sent: all.slice(-5000) });
 }
 
-async function send(cands, jobCode, { channel = 'extension', skipKnown = false } = {}) {
+async function send(cands, jobCode, { channel = 'extension', skipKnown = false, platform = null } = {}) {
   const out = { added: 0, skipped: 0, errors: [] };
   const known = skipKnown ? await sentSet() : new Set();
   const done = [];
   for (const c of cands) {
     const key = `${c.mobile || c.name}|${jobCode || ''}`;
     if (known.has(key)) { out.skipped++; continue; }
-    const body = { ...c, platform: 'WORK INDIA', channel, job_code: jobCode || c.job_code || '' };
+    const body = { ...c, platform: platform?.name || '', channel, job_code: jobCode || c.job_code || '' };
     try {
       let r;
-      const cv = c.resume_url && /workindia\.in/i.test(c.resume_url) ? await fetchCv(c.resume_url) : null;
+      const cv = c.resume_url && platformOf(c.resume_url) ? await fetchCv(c.resume_url) : null;
       if (cv) {
         const fd = new FormData();
         for (const [k, v] of Object.entries(body)) if (v != null && v !== '') fd.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
@@ -85,18 +92,19 @@ async function fetchAll(trigger) {
   const run = { at: new Date().toISOString(), trigger, added: 0, skipped: 0, found: 0, pages: [], errors: [] };
   chrome.action.setBadgeText({ text: '…' });
   try {
-    if (!pages.length) throw new Error('No saved WorkIndia pages yet – open a job’s applicants page and press “Save this page”.');
+    if (!pages.length) throw new Error('No saved pages yet – open a job’s applicants page on WorkIndia / Apna and press “Save this page for auto”.');
     for (const p of pages) {
       try {
+        const plat = platformOf(p.url);
         const r = await inTab(p.url, () => window.__epilCapture.autoScan());
         if (!r) throw new Error('page did not open');
-        if (r.loginPage && !r.candidates.length) throw new Error('WorkIndia is logged out – log in in Chrome and try again');
-        const s = await send(r.candidates, p.job_code, { channel: trigger === 'auto' ? 'extension-auto' : 'extension', skipKnown: true });
+        if (r.loginPage && !r.candidates.length) throw new Error(`${plat?.short || 'The job portal'} is logged out – log in in Chrome and try again`);
+        const s = await send(r.candidates, p.job_code, { channel: trigger === 'auto' ? 'extension-auto' : 'extension', skipKnown: true, platform: platformOf(r.url) || plat });
         run.found += r.candidates.length; run.added += s.added; run.skipped += s.skipped;
         run.pages.push({ label: p.label, found: r.candidates.length, added: s.added });
         run.errors.push(...s.errors.map((e) => `${p.label}: ${e}`));
       } catch (e) { run.errors.push(`${p.label}: ${e.message}`); run.pages.push({ label: p.label, error: e.message }); }
-      await sleep(2000); // gentle on WorkIndia
+      await sleep(2000); // gentle on the job portal
     }
   } catch (e) { run.errors.push(e.message); }
   running = false;
@@ -105,7 +113,7 @@ async function fetchAll(trigger) {
   chrome.action.setBadgeText({ text: run.added ? String(run.added) : run.errors.length ? '!' : '' });
   if (run.added || (trigger === 'auto' && run.errors.length)) {
     chrome.notifications.create(`epil-${Date.now()}`, {
-      type: 'basic', iconUrl: 'icon128.png', title: 'EPIL Portal – WorkIndia',
+      type: 'basic', iconUrl: 'icon128.png', title: 'EPIL Portal – WorkIndia & Apna',
       message: run.added ? `${run.added} new applicant${run.added > 1 ? 's' : ''} sent to Outward → Review queue` : run.errors[0],
     });
   }
@@ -123,7 +131,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     switch (msg.type) {
       case 'requirements': return portal('/requirements');
-      case 'send': return send(msg.candidates, msg.job_code);
+      case 'send': return send(msg.candidates, msg.job_code, { platform: platformOf(sender.tab?.url) });
       case 'scan':
         await chrome.scripting.executeScript({ target: { tabId: msg.tabId }, files: ['content.js'] });
         await chrome.scripting.executeScript({ target: { tabId: msg.tabId }, func: (m) => window.__epilCapture.open(m), args: [msg.mode || 'page'] });
@@ -131,7 +139,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'pageInfo': {
         await chrome.scripting.executeScript({ target: { tabId: msg.tabId }, files: ['content.js'] });
         const [r] = await chrome.scripting.executeScript({ target: { tabId: msg.tabId }, func: () => ({ ...window.__epilCapture.pageInfo(), found: window.__epilCapture.scanPage().length, jobLinks: window.__epilCapture.findJobLinks() }) });
-        return r.result;
+        return { ...r.result, platform: platformOf(r.result.url)?.short || null };
       }
       case 'savePages': {
         const pages = (await store.get('pages')) || [];
@@ -151,7 +159,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       }
       case 'fetchAll': return fetchAll('manual');
       case 'setAuto': await setAuto(msg.on, msg.minutes); return { ok: true };
-      case 'state': return { pages: (await store.get('pages')) || [], auto: !!(await store.get('auto')), autoMinutes: (await store.get('autoMinutes')) || 30, lastRun: await store.get('lastRun'), running };
+      case 'state': return { pages: ((await store.get('pages')) || []).map((p) => ({ ...p, platform: platformOf(p.url)?.short || '' })), auto: !!(await store.get('auto')), autoMinutes: (await store.get('autoMinutes')) || 30, lastRun: await store.get('lastRun'), running };
       default: return null;
     }
   })().then((r) => reply({ ok: true, data: r }), (e) => reply({ ok: false, error: e.message }));
