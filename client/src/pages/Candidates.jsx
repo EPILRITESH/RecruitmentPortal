@@ -8,6 +8,7 @@ import { CandidateForm, useMasters } from '../components/forms';
 import { StepStrip, StepLegend } from '../components/workflow';
 import FmsSheet, { ViewSwitch } from '../components/FmsSheet';
 import { ImportModal, ResumeBulkModal, BulkBar } from '../components/BulkTools';
+import IntakeQueue from '../components/IntakeQueue';
 
 function scoreColor(s) { return s == null ? 'slate' : s >= 70 ? 'green' : s >= 45 ? 'amber' : 'red'; }
 
@@ -44,7 +45,7 @@ function Pipeline({ rows, steps }) {
 
 export default function Candidates() {
   const [params, setParams] = useSearchParams();
-  const mode = params.get('view') === 'list' ? 'list' : 'sheet';
+  const mode = ['list', 'queue'].includes(params.get('view')) ? params.get('view') : 'sheet';
   const setMode = (v) => setParams(v === 'sheet' ? {} : { view: v }, { replace: true });
   const [view, setView] = useState('list');
   const [status, setStatus] = useState(params.get('status') || 'Active');
@@ -55,6 +56,10 @@ export default function Candidates() {
   const [picked, setPicked] = useState([]);
   const { names } = useMasters();
   const steps = useApi('/steps');
+  const queueCount = useApi('/intake/count', []);
+  const queueN = queueCount.data?.pending || 0;
+  const [queueKey, setQueueKey] = useState(0);
+  const refreshQueue = () => { setQueueKey((k) => k + 1); queueCount.reload(); };
   const nav = useNavigate();
   const { data, loading, reload } = useApi(`/candidates?status=${status}&source=${encodeURIComponent(source)}&q=${encodeURIComponent(q)}`, [status, source, q]);
   const rows = useMemo(() => data || [], [data]);
@@ -68,8 +73,8 @@ export default function Candidates() {
           <Button variant="secondary" icon={FileSpreadsheet} onClick={() => setModal('import')}>Import candidates</Button>
           <Button icon={Plus} onClick={() => setOpen(true)}>Add candidate</Button>
         </>} />
-      <ViewSwitch value={mode} onChange={setMode} options={[['sheet', 'Step sheet (FMS)'], ['list', 'Candidates list']]} />
-      {mode === 'sheet' ? <FmsSheet stage="outward" /> : <>
+      <ViewSwitch value={mode} onChange={setMode} options={[['sheet', 'Step sheet (FMS)'], ['list', 'Candidates list'], ['queue', `Review queue${queueN ? ` (${queueN})` : ''}`]]} />
+      {mode === 'queue' ? <IntakeQueue key={queueKey} onImport={() => setModal('q-import')} /> : mode === 'sheet' ? <FmsSheet stage="outward" /> : <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs value={status} onChange={setStatus} tabs={['Active', 'Selected', 'Joined', 'Future Hold', 'Rejected', 'Dropped', 'Left'].map((s) => ({ value: s, label: s })).concat([{ value: '', label: 'All' }])} />
         <div className="w-44"><Select value={source} onChange={(e) => setSource(e.target.value)} placeholder="All sources" options={names('source')} /></div>
@@ -112,6 +117,8 @@ export default function Candidates() {
         </div>
       )}
       </>}
+      {modal === 'q-import' && <ImportModal queue open onClose={() => setModal(null)} onDone={refreshQueue} onSwitch={() => setModal('q-resumes')} />}
+      {modal === 'q-resumes' && <ResumeBulkModal queue open onClose={() => setModal(null)} onDone={refreshQueue} onSwitch={() => setModal('q-import')} />}
       {modal === 'import' && <ImportModal open onClose={() => setModal(null)} onDone={reload} onSwitch={() => setModal('resumes')} />}
       {modal === 'resumes' && <ResumeBulkModal open onClose={() => setModal(null)} onDone={reload} onSwitch={() => setModal('import')} />}
       {open && <CandidateForm open onClose={() => setOpen(false)} onSaved={(r) => { reload(); if (r?.id) nav(`/candidates/${r.id}`); }} />}

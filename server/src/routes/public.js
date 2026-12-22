@@ -3,7 +3,8 @@
 import { Router } from 'express';
 import { get, all, run, now, logActivity, setting } from '../db.js';
 import { completeStep, httpError } from '../workflow.js';
-import { createCandidate, attachForm, normMobile } from '../candidates.js';
+import { attachForm, normMobile } from '../candidates.js';
+import { addIntake } from '../intake.js';
 import { upload } from './recruit.js';
 import { saveUpload } from '../storage.js';
 
@@ -69,17 +70,25 @@ async function sourceFrom(src) {
   return name || 'DIRECT';
 }
 
-// ---- webhook for job platforms / Zapier / Make / partner APIs ----
-// POST /api/public/inbound/<token>   JSON or multipart:
-// { name, mobile, email, platform, job_code, resume_url, experience_years, current_ctc, expected_ctc, location, qualification, skills }
+// ---- webhook for job platforms / portal scraper / Zapier / Make / partner APIs ----
+// POST /api/public/inbound/<token>   JSON or multipart (one applicant), or JSON { candidates: [ ... ] } (many):
+// { name, mobile, email, platform, job_code, external_id, resume_url, resume_text, experience_years, current_ctc, expected_ctc,
+//   notice_period, location, qualification, skills, current_company }
+// Everything goes to the Review queue (Outward → Review queue); HR checks it and moves it to Outward.
 r.post('/inbound/:token', upload.single('resume'), async (req, res) => {
   const token = await setting('inbound_token');
   if (!token || req.params.token !== token) throw httpError(401, 'Invalid token');
-  const b = req.body || {};
-  const code = b.job_code || b.requirement_code || b.job || null;
-  const job = code ? await get(`SELECT id FROM requirements WHERE code=? OR id=?`, code, Number(code) || -1) : null;
-  const resume_path = await saveUpload(req.file);
-  const out = await createCandidate({ ...b, requirement_id: job?.id || null, source: await sourceFrom(b.platform || b.source) }, { channel: 'webhook', resume_path });
+  const list = Array.isArray(req.body?.candidates) ? req.body.candidates.slice(0, 200) : [req.body || {}];
+  const resume_path = list.length === 1 ? await saveUpload(req.file) : null;
+  const out = { added: 0, skipped: 0, results: [] };
+  for (const b of list) {
+    const code = b.job_code || b.requirement_code || b.job || null;
+    const job = code ? await get(`SELECT id FROM requirements WHERE code=? OR id=?`, code, Number(code) || -1) : null;
+    const x = await addIntake({ ...b, requirement_id: job?.id || b.requirement_id || null, source: await sourceFrom(b.platform || b.source), resume_path: resume_path || b.resume_path },
+      { channel: b.channel || 'webhook', raw: b });
+    if (x.id) out.added++; else out.skipped++;
+    out.results.push(x);
+  }
   res.json({ ok: true, ...out });
 });
 

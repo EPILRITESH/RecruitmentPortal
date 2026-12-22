@@ -19,6 +19,7 @@ import publicRoutes from './routes/public.js';
 import paymentRoutes from './routes/payments.js';
 import deckRoutes from './routes/deck.js';
 import interviewFormRoutes from './routes/interviewForms.js';
+import intakeRoutes from './routes/intake.js';
 import backupRoutes from './routes/backup.js';
 
 const SEED_VERSION = '9';
@@ -97,6 +98,7 @@ export function createApp() {
   app.use('/api', paymentRoutes);
   app.use('/api', deckRoutes);
   app.use('/api', interviewFormRoutes);
+  app.use('/api', intakeRoutes);
   app.use('/api', recruitRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
   return app;

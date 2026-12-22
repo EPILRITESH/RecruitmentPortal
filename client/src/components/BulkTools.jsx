@@ -52,7 +52,7 @@ function ImportSwitch({ value, onSwitch }) {
   );
 }
 
-export function ImportModal({ open, onClose, onDone, onSwitch }) {
+export function ImportModal({ open, onClose, onDone, onSwitch, queue }) {
   const { names } = useMasters();
   const reqs = useOpenRequirements(open);
   const [rows, setRows] = useState([]);
@@ -93,6 +93,19 @@ export function ImportModal({ open, onClose, onDone, onSwitch }) {
     if (!source) return setErr('Select the platform these candidates came from');
     setBusy(true); setErr(null);
     const total = { created: 0, duplicates: 0, errors: [] };
+    if (queue) { // into the Review queue – HR checks before Outward
+      try {
+        let added = 0, skipped = 0;
+        for (let i = 0; i < mapped.length; i += 100) {
+          setProgress(`${Math.min(i + 100, mapped.length)} / ${mapped.length}`);
+          const r = await api('/intake/rows', { method: 'POST', body: { rows: mapped.slice(i, i + 100), requirement_id: reqId || null, source } });
+          added += r.added; skipped += r.skipped;
+        }
+        toast(`${added} added to the review queue${skipped ? `, ${skipped} skipped (already there)` : ''}`);
+        onDone?.(); onClose();
+      } catch (e) { setErr(e.message); } finally { setBusy(false); setProgress(null); }
+      return;
+    }
     try {
       for (let i = 0; i < mapped.length; i += 25) {
         setProgress(`${Math.min(i + 25, mapped.length)} / ${mapped.length}`);
@@ -107,8 +120,8 @@ export function ImportModal({ open, onClose, onDone, onSwitch }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} wide title="Import candidates from Excel / CSV"
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={run} loading={busy} disabled={!mapped.length}>{progress ? `Importing ${progress}` : `Import ${mapped.length} candidates`}</Button></>}>
+    <Modal open={open} onClose={onClose} wide title={queue ? 'Add Excel / CSV to the review queue' : 'Import candidates from Excel / CSV'}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={run} loading={busy} disabled={!mapped.length}>{progress ? `Importing ${progress}` : queue ? `Add ${mapped.length} to review queue` : `Import ${mapped.length} candidates`}</Button></>}>
       {onSwitch && <ImportSwitch value="excel" onSwitch={onSwitch} />}
       <p className="mb-3 text-sm text-slate-600">Download the applicants list from Apna / Work India / Naukri / LinkedIn as Excel or CSV and upload it here. Duplicates (same mobile + same job) are skipped and every new candidate gets screened automatically.</p>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -137,7 +150,7 @@ export function ImportModal({ open, onClose, onDone, onSwitch }) {
   );
 }
 
-export function ResumeBulkModal({ open, onClose, onDone, onSwitch }) {
+export function ResumeBulkModal({ open, onClose, onDone, onSwitch, queue }) {
   const { names } = useMasters();
   const reqs = useOpenRequirements(open);
   const [files, setFiles] = useState([]);
@@ -152,6 +165,15 @@ export function ResumeBulkModal({ open, onClose, onDone, onSwitch }) {
       try {
         const form = new FormData(); form.append('resume', f);
         const p = await api('/candidates/parse-cv', { method: 'POST', form });
+        if (queue) { // into the Review queue even when name / mobile could not be read – HR fixes it there
+          const c = new FormData();
+          for (const [k, v] of Object.entries({ name: p.name, mobile: p.mobile, email: p.email, location: p.location, qualification: p.qualification, current_company: p.current_company, experience_years: p.experience_years, skills: (p.skills || []).join(', '), resume_text: p.summary, source, requirement_id: reqId })) if (v != null && v !== '') c.append(k, v);
+          if (!p.name && !p.mobile) c.append('name', f.name.replace(/\.[^.]+$/, ''));
+          c.append('resume', f);
+          const r = await api('/intake/cv', { method: 'POST', form: c });
+          setLog((l) => [...l, r.id ? `✓ ${f.name}: ${p.name || '(name not read)'} → review queue` : `– ${f.name}: ${r.skipped}`]);
+          continue;
+        }
         if (!p.name || String(p.mobile || '').replace(/\D/g, '').length < 10) { setLog((l) => [...l, `✗ ${f.name}: name/mobile not found – add manually`]); continue; }
         const c = new FormData();
         for (const [k, v] of Object.entries({ ...p, skills: (p.skills || []).join(', '), resume_text: p.summary, source, requirement_id: reqId, channel: 'resume-bulk' })) if (v != null && v !== '' && !k.startsWith('_')) c.append(k, v);
@@ -164,7 +186,7 @@ export function ResumeBulkModal({ open, onClose, onDone, onSwitch }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} wide title="Import candidates from CVs"
+    <Modal open={open} onClose={onClose} wide title={queue ? 'Add CVs to the review queue' : 'Import candidates from CVs'}
       footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button icon={Sparkles} onClick={run} loading={busy} disabled={!files.length || !source}>Read & add {files.length} resumes</Button></>}>
       {onSwitch && <ImportSwitch value="cv" onSwitch={onSwitch} />}
       <p className="mb-3 text-sm text-slate-600">Select many CVs (PDF / Word / photo). Name, mobile number and email are read from each CV and saved as a new candidate; screening runs automatically.</p>
