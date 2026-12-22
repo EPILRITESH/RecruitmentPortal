@@ -6,7 +6,10 @@ let reqs = [];
 let tab;
 let info;
 
-const reqOptions = (sel, guess) => `<option value="">Requirement: Auto – matched from the job name</option>${reqs.map((q) => `<option value="${esc(q.code)}" ${q.code === guess ? 'selected' : ''}>${esc(q.code)} · ${esc(q.designation)} – ${esc(q.company)}</option>`).join('')}`;
+// "Auto" shows the Open Inward the portal will pick for this job name
+const autoText = (m) => (m === undefined ? 'Requirement: Auto (from the job name)' : m ? `Auto ✔ ${m.code} · ${m.designation} – ${m.company}` : 'Auto: no matching Open Inward – choose one ▾');
+const matchAll = async (titles) => { const r = await call({ type: 'match', titles }); return r.ok ? r.data : titles.map(() => undefined); };
+const reqOptions = (sel, guess, m) => `<option value="">${esc(autoText(m))}</option>${reqs.map((q) => `<option value="${esc(q.code)}" ${q.code === guess ? 'selected' : ''}>${esc(q.code)} · ${esc(q.designation)} – ${esc(q.company)}</option>`).join('')}`;
 // requirement whose designation appears in the page / job name
 const guessReq = (text) => {
   const t = String(text || '').toUpperCase();
@@ -18,8 +21,9 @@ const guessReq = (text) => {
 async function render() {
   const st = (await call({ type: 'state' })).data;
   $('n').textContent = st.pages.length;
-  $('pages').innerHTML = st.pages.length ? st.pages.map((p) => `<div class="pg"><div class="l"><div>${p.platform ? `<b>${esc(p.platform)}</b> · ` : ''}${esc(p.label)}</div>
-      <select data-id="${p.id}" style="margin-top:3px">${reqOptions(null, p.job_code)}</select></div>
+  const pm = st.pages.length ? await matchAll(st.pages.map((p) => p.label)) : [];
+  $('pages').innerHTML = st.pages.length ? st.pages.map((p, i) => `<div class="pg"><div class="l"><div>${p.platform ? `<b>${esc(p.platform)}</b> · ` : ''}${esc(p.label)}</div>
+      <select data-id="${p.id}" style="margin-top:3px">${reqOptions(null, p.job_code, pm[i])}</select></div>
       <button class="x" data-del="${p.id}" title="Remove">×</button></div>`).join('') : 'None yet – open a job\'s applicants page and press “Save this page for auto”.';
   $('pages').className = st.pages.length ? '' : 'muted';
   $('pages').querySelectorAll('select').forEach((s) => (s.onchange = () => call({ type: 'updatePage', id: Number(s.dataset.id), patch: { job_code: s.value } })));
@@ -50,11 +54,16 @@ async function init() {
     }
   }
   render();
+  if (s.inboundUrl) { // tell the recruiter when a newer extension is on the portal
+    const l = await call({ type: 'latest' });
+    if (l.ok && l.data.old) { $('upd').style.display = 'block'; $('upd').innerHTML = `<b>Update available</b> – this is version ${esc(l.data.mine)}, the portal has ${esc(l.data.version)}. <a href="${esc(l.data.url)}" target="_blank">Download</a> → unzip over the old folder → chrome://extensions → 🔄 reload.`; }
+  }
 }
 
-function showJobs() {
+async function showJobs() {
   $('jobsbox').style.display = 'block';
-  $('jobsbox').innerHTML = `<div class="muted">Tick the jobs to fetch automatically and choose each one's requirement:</div>${info.jobLinks.map((j, i) => `<div class="pg"><input type="checkbox" data-j="${i}" checked style="width:auto"><div class="l"><div title="${esc(j.url)}">${esc(j.label)}</div><select data-r="${i}">${reqOptions(null, guessReq(j.label))}</select></div></div>`).join('')}
+  const jm = await matchAll(info.jobLinks.map((j) => j.label));
+  $('jobsbox').innerHTML = `<div class="muted">Tick the jobs to fetch automatically. The requirement is picked by itself (Auto) – change it only if it is wrong:</div>${info.jobLinks.map((j, i) => `<div class="pg"><input type="checkbox" data-j="${i}" checked style="width:auto"><div class="l"><div title="${esc(j.url)}">${esc(j.label)}</div><select data-r="${i}">${reqOptions(null, guessReq(j.label), jm[i])}</select></div></div>`).join('')}
     <div class="row"><button id="jobsok">Save ticked jobs</button><button id="jobscancel" class="s">Cancel</button></div>`;
   $('jobscancel').onclick = () => { $('jobsbox').style.display = 'none'; };
   $('jobsok').onclick = async () => {
@@ -79,10 +88,11 @@ $('scan').onclick = async () => {
   if (!r.ok) return msg(r.error, 'err');
   window.close();
 };
-$('savepage').onclick = () => {
+$('savepage').onclick = async () => {
   if (!info) return msg('Open the WorkIndia / Apna applicants page first.', 'err');
   $('savebox').style.display = 'block';
-  $('savereq').innerHTML = reqOptions(null, guessReq(`${info.heading} ${info.title}`));
+  const [m] = await matchAll([[info.heading, info.title].filter(Boolean).join(' | ')]);
+  $('savereq').innerHTML = reqOptions(null, guessReq(`${info.heading} ${info.title}`), m);
 };
 $('savecancel').onclick = () => { $('savebox').style.display = 'none'; };
 $('saveok').onclick = async () => {

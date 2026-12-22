@@ -4,7 +4,7 @@ import { Router } from 'express';
 import { get, all, run, now, logActivity, setting } from '../db.js';
 import { completeStep, httpError } from '../workflow.js';
 import { attachForm, normMobile } from '../candidates.js';
-import { addIntake } from '../intake.js';
+import { addIntake, matchRequirement } from '../intake.js';
 import { upload } from './recruit.js';
 import { saveUpload } from '../storage.js';
 
@@ -80,6 +80,25 @@ r.get('/inbound/:token/requirements', async (req, res) => {
   const token = await setting('inbound_token');
   if (!token || req.params.token !== token) throw httpError(401, 'Invalid token');
   res.json(await all(`SELECT code, designation, company FROM requirements WHERE status='Open' ORDER BY id DESC`));
+});
+
+// which Open Inward the portal will pick for job names (shown in the extension next to "Auto")
+r.post('/inbound/:token/match', async (req, res) => {
+  const token = await setting('inbound_token');
+  if (!token || req.params.token !== token) throw httpError(401, 'Invalid token');
+  const titles = (Array.isArray(req.body?.titles) ? req.body.titles : []).slice(0, 100);
+  const out = [];
+  for (const t of titles) {
+    const id = await matchRequirement(String(t || ''));
+    out.push(id ? await get('SELECT code, designation, company FROM requirements WHERE id=?', id) : null);
+  }
+  res.json(out);
+});
+
+// latest extension → old copies on recruiters' laptops show "Update available"
+export const EXTENSION_VERSION = '1.4.0';
+r.get('/inbound/:token/extension', async (req, res) => {
+  res.json({ version: EXTENSION_VERSION, url: '/downloads/epil-jobportal-extension.zip' });
 });
 
 r.post('/inbound/:token', upload.single('resume'), async (req, res) => {

@@ -128,7 +128,7 @@
           • Open the WorkIndia / Apna page where the applicants' mobile numbers are visible, then scan again.<br>
           • Or select one candidate's details with the mouse → right-click → <b>Send selected candidate to EPIL Portal</b>.</div>`}
       </div>
-      ${list.length ? `<div class="f"><select><option value="">Requirement (Inward) – loading…</option></select><button class="go">Send</button></div>` : ''}
+      ${list.length ? `<div class="f"><select><option value="">Requirement: Auto – loading…</option></select><button class="go">Send</button></div>` : ''}
       <div class="b" id="res" style="display:none"></div>
     </div>`;
     root.querySelector('.x').onclick = () => host.remove();
@@ -141,7 +141,11 @@
     root.querySelectorAll('input[type=checkbox]').forEach((x) => (x.onchange = label));
     label();
     const r = await call({ type: 'requirements' });
-    if (r.ok) selEl.innerHTML = `<option value="">Requirement: Auto – matched from the job name</option>${r.data.map((q) => `<option value="${esc(q.code)}">${esc(q.code)} · ${esc(q.designation)} – ${esc(q.company)}</option>`).join('')}`;
+    const pageJob = [document.querySelector('h1,h2')?.innerText?.trim(), document.title].filter(Boolean).join(' | ');
+    const mm = r.ok ? await call({ type: 'match', titles: [pageJob] }) : null;
+    const m = mm?.ok ? mm.data[0] : undefined;
+    const autoTxt = m ? `Auto ✔ ${m.code} · ${m.designation} – ${m.company}` : m === null ? 'Auto: no matching Open Inward for this job – choose one ▾' : 'Requirement: Auto (from the job name)';
+    if (r.ok) selEl.innerHTML = `<option value="">${esc(autoTxt)}</option>${r.data.map((q) => `<option value="${esc(q.code)}">${esc(q.code)} · ${esc(q.designation)} – ${esc(q.company)}</option>`).join('')}`;
     else selEl.innerHTML = `<option value="">Not connected – ${esc(r.error)}</option>`;
     btn.onclick = async () => {
       const jobTitle = [document.querySelector('h1,h2')?.innerText?.trim(), document.title].filter(Boolean).join(' | ');

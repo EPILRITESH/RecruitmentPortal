@@ -133,6 +133,14 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     switch (msg.type) {
       case 'requirements': return portal('/requirements');
+      // which Open Inward "Auto" will pick for each job name
+      case 'match': return portal('/match', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titles: msg.titles || [] }) });
+      case 'latest': {
+        const l = await portal('/extension');
+        const n = (v) => String(v).split('.').map(Number).reduce((a, x) => a * 1000 + (x || 0), 0);
+        const url = await store.get('inboundUrl');
+        return { ...l, mine: chrome.runtime.getManifest().version, old: n(l.version) > n(chrome.runtime.getManifest().version), url: new URL(l.url, url).href };
+      }
       case 'send': return send(msg.candidates, msg.job_code, { platform: platformOf(sender.tab?.url) });
       case 'scan':
         await chrome.scripting.executeScript({ target: { tabId: msg.tabId }, files: ['content.js'] });
