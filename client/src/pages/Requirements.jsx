@@ -4,7 +4,7 @@ import { Plus, Search, Download } from 'lucide-react';
 import { exportUrl, fmtDate } from '../api';
 import { useApi, Spinner, Empty, Button, PageHeader, Select, StatusBadge, Tabs } from '../components/ui';
 import { RequirementForm, useMasters } from '../components/forms';
-import { InwardShareButton } from '../components/InwardShare';
+import { InwardShareButton, InwardShareAllButton } from '../components/InwardShare';
 import JDLibrary from './JDLibrary';
 import FmsSheet, { ViewSwitch } from '../components/FmsSheet';
 import { StepStrip, StepLegend } from '../components/workflow';
@@ -27,6 +27,7 @@ export default function Requirements() {
           : section === 'sheet' ? 'Inward FMS – every requirement with all steps: Planned, Actual, Status and Delay (days).'
           : 'Vacancies raised by HODs. JD comes from the JD Library. Each one runs Step 1 (Checklist) → Step 2 (Job posting) → Step 3 (PC verification).'}
         actions={section !== 'jd' && <>
+          <InwardShareAllButton />
           <a href={exportUrl('requirements')}><Button variant="secondary" icon={Download}>Export</Button></a>
           <Button icon={Plus} onClick={() => setOpen(true)}>New requirement</Button>
         </>} />
