@@ -5,7 +5,7 @@ import { requireAuth } from '../auth.js';
 import { httpError } from '../workflow.js';
 import { createCandidate } from '../candidates.js';
 import { addIntake, INTAKE_FIELDS } from '../intake.js';
-import { upload } from './recruit.js';
+import { upload, cvUpload, pageImageText } from './recruit.js';
 import { saveUpload } from '../storage.js';
 
 const r = Router();
@@ -47,14 +47,16 @@ r.post('/intake/approve', async (req, res) => {
     const i = await get(`SELECT * FROM intake WHERE id=? AND status='pending'`, id);
     if (!i) { out.errors.push({ id, error: 'Already moved' }); continue; }
     const reqId = i.requirement_id || (requirement_id ? Number(requirement_id) : null);
-    const miss = [!i.name && 'name', String(i.mobile || '').length !== 10 && '10-digit mobile', !i.source && 'platform', !reqId && 'requirement'].filter(Boolean);
+    // same checks as the Outward form
+    const miss = [!(i.resume_path || i.resume_url) && 'resume', !i.name && 'name', String(i.mobile || '').length !== 10 && '10-digit mobile', !i.source && 'candidate from', !reqId && 'requirement'].filter(Boolean);
     if (miss.length) { out.errors.push({ id, name: i.name, error: `Missing ${miss.join(', ')}` }); continue; }
     try {
-      const c = await createCandidate({ ...i, requirement_id: reqId }, { user: req.user, channel: i.channel ? `auto-${i.channel}` : 'auto', resume_path: i.resume_path, force: !!force });
+      // one entry checked in the form → AI Score right away (like the Outward form); many → in the background
+      const c = await createCandidate({ ...i, requirement_id: reqId }, { user: req.user, channel: i.channel ? `auto-${i.channel}` : 'auto', resume_path: i.resume_path, force: !!force, scoreNow: ids.length === 1 });
       if (c.duplicate) { out.errors.push({ id, name: i.name, error: `Duplicate – already ${c.existing.code} for this requirement` }); continue; }
       await run(`UPDATE intake SET status='approved', candidate_id=?, requirement_id=?, reviewed_by=?, reviewed_at=? WHERE id=?`, c.id, reqId, req.user?.id ?? null, now(), id);
       await logActivity('candidate', c.id, 'Added from review queue', `${i.source}${i.channel ? ` · ${i.channel}` : ''}`, req.user?.id);
-      out.created.push({ id, code: c.code });
+      out.created.push({ id, code: c.code, ai: c.ai });
     } catch (e) { out.errors.push({ id, name: i.name, error: e.message }); }
   }
   res.json(out);
@@ -66,6 +68,16 @@ r.post('/intake/reject', async (req, res) => {
   const x = await run(`UPDATE intake SET status='rejected', remark=?, reviewed_by=?, reviewed_at=? WHERE status='pending' AND id IN (SELECT value FROM json_each(?))`,
     remark || null, req.user?.id ?? null, now(), JSON.stringify(ids));
   res.json({ rejected: x.changes });
+});
+
+// attach / replace the CV while checking (same as the Outward form; a PDF without text sends a page picture)
+r.post('/intake/:id/resume', cvUpload, async (req, res) => {
+  const f = req.files?.resume?.[0];
+  if (!f) throw httpError(400, 'Choose the resume file');
+  const path = await saveUpload(f);
+  const text = await pageImageText(req);
+  await run(`UPDATE intake SET resume_path=?, resume_text=? WHERE id=? AND status='pending'`, path, text || null, req.params.id);
+  res.json({ ok: true, resume_path: path });
 });
 
 // back to pending (a wrong reject)

@@ -3,7 +3,7 @@ import { get, run, now } from './db.js';
 import { normMobile } from './candidates.js';
 
 export const INTAKE_FIELDS = ['name', 'mobile', 'email', 'source', 'requirement_id', 'current_company', 'experience_years', 'current_ctc', 'expected_ctc',
-  'notice_period', 'location', 'qualification', 'skills', 'resume_path', 'resume_url', 'resume_text'];
+  'notice_period', 'location', 'qualification', 'skills', 'resume_path', 'resume_url', 'resume_text', 'sr_no', 'consultancy_email'];
 
 const clean = (v) => (v == null || String(v).trim() === '' ? null : String(v).trim());
 

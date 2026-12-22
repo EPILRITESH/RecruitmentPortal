@@ -182,8 +182,8 @@ r.post('/candidates/parse-cv', memUpload.single('resume'), async (req, res) => {
 });
 
 // CV + (for a PDF whose text cannot be read) a picture of its pages drawn by the browser → read by the vision model
-const cvUpload = upload.fields([{ name: 'resume', maxCount: 1 }, { name: 'resume_image', maxCount: 1 }]);
-async function pageImageText(req) {
+export const cvUpload = upload.fields([{ name: 'resume', maxCount: 1 }, { name: 'resume_image', maxCount: 1 }]);
+export async function pageImageText(req) {
   const img = req.files?.resume_image?.[0];
   if (!img) return null;
   try { return await imageToText(img.buffer, img.mimetype); } catch (e) { console.error('[cv] page image', e.message); return null; }
