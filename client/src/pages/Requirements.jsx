@@ -4,6 +4,7 @@ import { Plus, Search, Download } from 'lucide-react';
 import { exportUrl, fmtDate } from '../api';
 import { useApi, Spinner, Empty, Button, PageHeader, Select, StatusBadge, Tabs } from '../components/ui';
 import { RequirementForm, useMasters } from '../components/forms';
+import { InwardShareButton } from '../components/InwardShare';
 import JDLibrary from './JDLibrary';
 import FmsSheet, { ViewSwitch } from '../components/FmsSheet';
 import { StepStrip, StepLegend } from '../components/workflow';
@@ -45,7 +46,7 @@ export default function Requirements() {
           <table className="w-full">
             <thead><tr>
               <th className="th">ID</th><th className="th">Inward entry date</th><th className="th">Position</th><th className="th">Requested by</th><th className="th">Salary</th>
-              <th className="th">Steps (1–3)</th><th className="th text-right">Candidates</th><th className="th text-right">Filled</th><th className="th">Status</th>
+              <th className="th">Steps (1–3)</th><th className="th text-right">Candidates</th><th className="th text-right">Filled</th><th className="th">Status</th><th className="th">Send</th>
             </tr></thead>
             <tbody>
               {data.map((r) => (
@@ -59,6 +60,7 @@ export default function Requirements() {
                   <td className="td text-right tabular-nums">{r.total_candidates}<span className="text-xs text-slate-400"> ({r.active_candidates} active)</span></td>
                   <td className="td text-right tabular-nums">{r.filled}/{r.openings}</td>
                   <td className="td"><div className="flex flex-col gap-1"><StatusBadge value={r.status} />{r.priority !== 'Normal' && <StatusBadge value={r.priority} />}</div></td>
+                  <td className="td" onClick={(e) => e.stopPropagation()}>{r.status === 'Open' && <InwardShareButton r={r} size="sm" label="WhatsApp" />}</td>
                 </tr>
               ))}
             </tbody>
@@ -66,7 +68,7 @@ export default function Requirements() {
         </div>
       )}
       </>}
-      {open && <RequirementForm open onClose={() => setOpen(false)} onSaved={(r) => { reload(); if (r?.id) nav(`/requirements/${r.id}`); }} />}
+      {open && <RequirementForm open onClose={() => setOpen(false)} onSaved={(r) => { reload(); if (r?.id) nav(`/requirements/${r.id}?share=1`); }} />}
     </div>
   );
 }

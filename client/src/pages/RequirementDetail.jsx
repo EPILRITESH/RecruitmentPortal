@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Copy, Pencil, UserPlus, BookOpen, Plus, ShieldCheck, Bell } from 'lucide-react';
 import { api, fmtDate, relTime } from '../api';
 import { useApi, Spinner, Card, Button, StatusBadge, Badge, Empty, Select, toast, ErrorBox } from '../components/ui';
 import { StepTracker, TaskModal } from '../components/workflow';
 import { RequirementForm, CandidateForm } from '../components/forms';
 import JobPosting from '../components/JobPosting';
+import { InwardShareButton, InwardShareModal } from '../components/InwardShare';
 import { JDForm, JDView } from './JDLibrary';
 
 export default function RequirementDetail() {
@@ -16,6 +17,8 @@ export default function RequirementDetail() {
   const [addCand, setAddCand] = useState(false);
   const [jdForm, setJdForm] = useState(null);
   const [jdView, setJdView] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const share = params.get('share') === '1'; // just created → offer to send it on WhatsApp
 
   if (error) return <ErrorBox error={error} />;
   if (loading && !data) return <Spinner />;
@@ -48,12 +51,14 @@ export default function RequirementDetail() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {r.status === 'Open' && <InwardShareButton r={r} />}
           <Button variant="secondary" icon={Pencil} onClick={() => setEdit(true)}>Edit</Button>
           <div className="w-36"><Select value={r.status} onChange={(e) => setStatus(e.target.value)} options={['Open', 'On Hold', 'Closed', 'Cancelled']} /></div>
           <Button icon={UserPlus} onClick={() => setAddCand(true)}>Add candidate</Button>
         </div>
       </div>
 
+      {share && r.status === 'Open' && <InwardShareModal r={r} onClose={() => setParams({}, { replace: true })} />}
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <Card title="Inward steps"><StepTracker steps={data.steps} onAction={setTask} /></Card>
