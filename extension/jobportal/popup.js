@@ -6,14 +6,13 @@ let reqs = [];
 let tab;
 let info;
 
-const reqOptions = (sel, guess) => `<option value="">Requirement (Inward) – choose later in portal</option>${reqs.map((q) => `<option value="${esc(q.code)}" ${q.code === guess ? 'selected' : ''}>${esc(q.code)} · ${esc(q.designation)} – ${esc(q.company)}</option>`).join('')}`;
+const reqOptions = (sel, guess) => `<option value="">Requirement: Auto – matched from the job name</option>${reqs.map((q) => `<option value="${esc(q.code)}" ${q.code === guess ? 'selected' : ''}>${esc(q.code)} · ${esc(q.designation)} – ${esc(q.company)}</option>`).join('')}`;
 // requirement whose designation appears in the page / job name
 const guessReq = (text) => {
   const t = String(text || '').toUpperCase();
   const code = t.match(/IN-\d+/);
   if (code && reqs.some((q) => q.code === code[0])) return code[0];
-  const hit = reqs.filter((q) => q.designation && t.includes(q.designation.toUpperCase())).sort((a, b) => b.designation.length - a.designation.length)[0];
-  return hit?.code || '';
+  return ''; // otherwise the portal matches the job name itself (Auto)
 };
 
 async function render() {

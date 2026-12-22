@@ -4,7 +4,7 @@ import { all, get, run, now, logActivity } from '../db.js';
 import { requireAuth } from '../auth.js';
 import { httpError } from '../workflow.js';
 import { createCandidate } from '../candidates.js';
-import { addIntake, INTAKE_FIELDS } from '../intake.js';
+import { addIntake, INTAKE_FIELDS, matchRequirement } from '../intake.js';
 import { upload, cvUpload, pageImageText } from './recruit.js';
 import { saveUpload } from '../storage.js';
 
@@ -13,6 +13,16 @@ r.use(requireAuth);
 
 r.get('/intake', async (req, res) => {
   const status = req.query.status || 'pending';
+  // still no requirement (e.g. the Inward entry was made later) → match again from the job name the candidate applied for
+  if (status === 'pending') {
+    const open = await all(`SELECT id, raw FROM intake WHERE status='pending' AND requirement_id IS NULL AND raw LIKE '%"job_title"%' LIMIT 200`);
+    for (const o of open) {
+      let t = null;
+      try { t = JSON.parse(o.raw).job_title; } catch { t = null; }
+      const id = t ? await matchRequirement(t) : null;
+      if (id) await run('UPDATE intake SET requirement_id=? WHERE id=?', id, o.id);
+    }
+  }
   const q = req.query.q ? `%${req.query.q}%` : null;
   const rows = await all(`SELECT i.id, ${INTAKE_FIELDS.filter((k) => k !== 'resume_text').map((k) => `i.${k}`).join(', ')}, length(i.resume_text) AS text_len,
       i.channel, i.status, i.candidate_id, i.remark, substr(i.raw, 1, 8000) AS raw, i.created_at, i.reviewed_at, r.code AS req_code, r.designation, r.company, cc.code AS cand_code

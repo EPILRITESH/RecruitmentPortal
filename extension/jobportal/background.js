@@ -99,7 +99,9 @@ async function fetchAll(trigger) {
         const r = await inTab(p.url, () => window.__epilCapture.autoScan());
         if (!r) throw new Error('page did not open');
         if (r.loginPage && !r.candidates.length) throw new Error(`${plat?.short || 'The job portal'} is logged out – log in in Chrome and try again`);
-        const s = await send(r.candidates, p.job_code, { channel: trigger === 'auto' ? 'extension-auto' : 'extension', skipKnown: true, platform: platformOf(r.url) || plat });
+        // job name on the page → the portal picks the Inward requirement by itself (when none is fixed for this page)
+        const jobTitle = [p.label, r.heading, r.title].filter(Boolean).join(' | ');
+        const s = await send(r.candidates.map((c) => ({ ...c, job_title: jobTitle })), p.job_code, { channel: trigger === 'auto' ? 'extension-auto' : 'extension', skipKnown: true, platform: platformOf(r.url) || plat });
         run.found += r.candidates.length; run.added += s.added; run.skipped += s.skipped;
         run.pages.push({ label: p.label, found: r.candidates.length, added: s.added });
         run.errors.push(...s.errors.map((e) => `${p.label}: ${e}`));

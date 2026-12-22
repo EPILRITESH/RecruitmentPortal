@@ -19,6 +19,11 @@ function useReqs() {
   return reqs;
 }
 
+// the job name on WorkIndia / Apna the candidate applied for (sent by the extension)
+function appliedFor(r) {
+  try { return r.raw ? String(JSON.parse(r.raw).job_title || '').split('|')[0].trim() : ''; } catch { return ''; }
+}
+
 function problems(r) {
   return [!(r.resume_path || r.resume_url) && 'resume', !r.name && 'name', String(r.mobile || '').length !== 10 && 'mobile', !r.source && 'candidate from', !r.requirement_id && 'requirement'].filter(Boolean);
 }
@@ -207,6 +212,7 @@ export default function IntakeQueue({ onImport }) {
                   <td className="td text-sm">{r.source || '—'}</td>
                   <td className="td text-xs text-slate-600">{r.experience_years != null ? `${r.experience_years} yrs` : '—'}{r.current_company ? ` · ${r.current_company}` : ''}<div>{[r.current_ctc, r.expected_ctc].filter(Boolean).join(' → ')}</div></td>
                   <td className="td min-w-[220px]">
+                    {appliedFor(r) && <div className="mb-1 truncate text-[11px] text-slate-500" title={appliedFor(r)}>Applied for: <b>{appliedFor(r)}</b></div>}
                     {status === 'pending'
                       ? <RequirementSelect reqs={reqs} value={r.requirement_id || ''} onChange={(e) => setReq(r, e.target.value)} placeholder="— Select —" />
                       : <span className="text-sm">{r.designation ? `${r.designation} – ${r.company}` : '—'}</span>}

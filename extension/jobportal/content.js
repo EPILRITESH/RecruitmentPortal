@@ -141,10 +141,11 @@
     root.querySelectorAll('input[type=checkbox]').forEach((x) => (x.onchange = label));
     label();
     const r = await call({ type: 'requirements' });
-    if (r.ok) selEl.innerHTML = `<option value="">Requirement (Inward) – choose in the portal later</option>${r.data.map((q) => `<option value="${esc(q.code)}">${esc(q.code)} · ${esc(q.designation)} – ${esc(q.company)}</option>`).join('')}`;
+    if (r.ok) selEl.innerHTML = `<option value="">Requirement: Auto – matched from the job name</option>${r.data.map((q) => `<option value="${esc(q.code)}">${esc(q.code)} · ${esc(q.designation)} – ${esc(q.company)}</option>`).join('')}`;
     else selEl.innerHTML = `<option value="">Not connected – ${esc(r.error)}</option>`;
     btn.onclick = async () => {
-      const picked = ticked().map((i) => ({ ...list[i], name: root.querySelector(`[data-n="${i}"]`).value.trim(), mobile: norm(root.querySelector(`[data-m="${i}"]`).value) }));
+      const jobTitle = [document.querySelector('h1,h2')?.innerText?.trim(), document.title].filter(Boolean).join(' | ');
+      const picked = ticked().map((i) => ({ ...list[i], job_title: jobTitle, name: root.querySelector(`[data-n="${i}"]`).value.trim(), mobile: norm(root.querySelector(`[data-m="${i}"]`).value) }));
       btn.disabled = true; btn.textContent = 'Sending…';
       const out = await call({ type: 'send', candidates: picked, job_code: selEl.value });
       res.style.display = 'block';
