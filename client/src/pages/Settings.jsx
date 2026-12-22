@@ -107,8 +107,9 @@ function General() {
           <li>Click the <b>E</b> icon → paste this URL → <b>Save & test connection</b> (it should say Connected ✔):
             <div className="mt-1 flex gap-2"><input className="input font-mono text-xs" readOnly value={f.inbound_url || ''} onFocus={(e) => e.target.select()} />
               <Button size="sm" variant="secondary" icon={Copy} onClick={() => { navigator.clipboard.writeText(f.inbound_url || ''); toast('Copied'); }}>Copy</Button></div></li>
-          <li>Daily: log in to WorkIndia → open your job's applicants (mobile numbers visible) → <b>E</b> icon → <b>Scan this page</b> → choose the requirement → <b>Send</b>.</li>
-          <li>Numbers hidden on the list? Open the candidate, select their details with the mouse → right-click → <b>Send selected candidate to EPIL Portal</b>.</li>
+          <li><b>Once per job:</b> log in to WorkIndia → open the job's applicants page → <b>E</b> → <b>Save this page for auto</b> → choose the requirement. (On the WorkIndia jobs list, the <b>E</b> icon can also find every job's applicants link – “save them all for auto”.)</li>
+          <li><b>Every day:</b> <b>E</b> → <b>Fetch all now</b> – every saved job is read and new applicants go to the review queue. Or tick <b>Auto fetch every 30 min</b> – it then runs by itself while Chrome is open and WorkIndia is logged in (a notification shows how many came).</li>
+          <li>Numbers hidden on the list? Open the candidate, select their details with the mouse → right-click → <b>Send selected candidate to EPIL Portal</b>. The extension never presses “View number” (that may use WorkIndia credits).</li>
         </ol>
       </Card>
     </div>

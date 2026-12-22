@@ -3,13 +3,16 @@
 (() => {
   if (window.__epilCapture) return;
 
-  const MOB = /(?:\+?91[\s-]?)?\b([6-9]\d{2}[\s-]?\d{2}[\s-]?\d{5}|[6-9]\d{4}[\s-]?\d{5})\b/g;
+  // 10-digit Indian mobile (with or without +91 / spaces); digits may touch words ("Call 98250 44444Download")
+  const MOB = /(?:\+?91[\s-]?)?(?<!\d)([6-9]\d{2}[\s-]?\d{2}[\s-]?\d{5}|[6-9]\d{4}[\s-]?\d{5})(?!\d)/g;
   const LABEL = /^(name|candidate|mobile|phone|contact|call|whatsapp|view|apply|applied|experience|exp|salary|current|expected|location|city|area|education|qualification|skills?|age|gender|male|female|resume|cv|download|shortlist|reject|hire|interview|status|job|role|profile|details|more|new|today|yesterday|ago|fresher|english|hindi|graduate|years?|months?|lpa|per month|₹)/i;
   const norm = (s) => String(s || '').replace(/\D/g, '').slice(-10);
   const mobilesIn = (el) => {
     const set = new Set();
     for (const m of (el.innerText || '').matchAll(MOB)) set.add(norm(m[1]));
-    el.querySelectorAll?.('a[href^="tel:"]').forEach((a) => { const n = norm(a.getAttribute('href')); if (n.length === 10) set.add(n); });
+    const tels = [...(el.querySelectorAll?.('a[href^="tel:"]') || [])];
+    if (el.matches?.('a[href^="tel:"]')) tels.push(el);
+    tels.forEach((a) => { const n = norm(a.getAttribute('href')); if (n.length === 10) set.add(n); });
     return set;
   };
 
@@ -152,5 +155,39 @@
     };
   }
 
-  window.__epilCapture = { open, scanPage, parse };
+  // ---- auto mode (background tab): load the whole list, then read it ----
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function autoScan() {
+    await sleep(2500); // the page builds its list after loading
+    let last = -1;
+    for (let i = 0; i < 15; i++) { // infinite scroll: keep going down while new candidates appear
+      const h = document.documentElement.scrollHeight;
+      window.scrollTo(0, h);
+      document.querySelectorAll('*').forEach((el) => { if (el.scrollHeight > el.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight; });
+      await sleep(1500);
+      const n = scanPage().length;
+      if (n === last && document.documentElement.scrollHeight === h) break;
+      last = n;
+    }
+    const loginPage = !!document.querySelector('input[type=password]') || /login|signin|sign-in|otp/i.test(location.href);
+    return { url: location.href, title: document.title, heading: document.querySelector('h1,h2')?.innerText?.trim() || '', loginPage, candidates: scanPage() };
+  }
+
+  // job list page: links that open a job's applicants
+  function findJobLinks() {
+    const out = new Map();
+    document.querySelectorAll('a[href]').forEach((a) => {
+      const t = (a.innerText || a.getAttribute('aria-label') || '').trim();
+      if (!/applicant|candidate|response|application|applied|leads?/i.test(t) && !/applicant|candidate|response|application/i.test(a.getAttribute('href'))) return;
+      if (!/^https?:/.test(a.href) || a.href === location.href) return;
+      let card = a; // the job title is usually in the same card – go up while the block holds only this one job link
+      const jobLinksIn = (el) => [...el.querySelectorAll('a[href]')].filter((x) => /applicant|candidate|response|application|applied|leads?/i.test(x.innerText || '') || /applicant|candidate|response|application/i.test(x.getAttribute('href'))).length;
+      for (let i = 0; i < 8 && card.parentElement && card.parentElement !== document.body && jobLinksIn(card.parentElement) <= 1; i++) card = card.parentElement;
+      const label = ((card.innerText || '').replace(t, '\n').trim() || t).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 2).join(' – ').slice(0, 90);
+      if (!out.has(a.href)) out.set(a.href, { url: a.href, label });
+    });
+    return [...out.values()];
+  }
+
+  window.__epilCapture = { open, scanPage, parse, autoScan, findJobLinks, pageInfo: () => ({ url: location.href, title: document.title, heading: document.querySelector('h1,h2')?.innerText?.trim() || '' }) };
 })();

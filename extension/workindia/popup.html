@@ -1,19 +1,47 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><style>
-body{font:13px system-ui,Segoe UI,Arial;width:320px;margin:0;padding:14px;color:#0f172a}
-h1{font-size:15px;margin:0 0 2px}p{color:#64748b;margin:0 0 10px;font-size:12px}
-label{font-size:12px;font-weight:600;display:block;margin:8px 0 4px}
-input{width:100%;box-sizing:border-box;padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace}
-button{width:100%;padding:9px;border:0;border-radius:6px;background:#1f6f54;color:#fff;font-weight:600;cursor:pointer;margin-top:8px;font-size:13px}
-button.sec{background:#e2e8f0;color:#0f172a}#msg{margin-top:8px;font-size:12px;white-space:pre-wrap}
-.ok{color:#15803d}.err{color:#b91c1c}
+body{font:13px system-ui,Segoe UI,Arial;width:380px;margin:0;color:#0f172a}
+.hd{background:#1f6f54;color:#fff;padding:10px 14px}.hd b{font-size:14px}.hd div{font-size:11px;opacity:.85}
+.sec{padding:10px 14px;border-bottom:1px solid #e2e8f0}.t{font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px}
+input,select{width:100%;box-sizing:border-box;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px}
+button{padding:8px 10px;border:0;border-radius:6px;background:#1f6f54;color:#fff;font-weight:600;cursor:pointer;font-size:12px}
+button.s{background:#e2e8f0;color:#0f172a}button:disabled{opacity:.5}.row{display:flex;gap:6px;margin-top:6px}.row>*{flex:1}
+.pg{display:flex;gap:6px;align-items:center;padding:5px 0;border-bottom:1px dashed #e2e8f0}.pg .l{flex:1;min-width:0}.pg .l div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg small{color:#64748b}.x{background:none;color:#b91c1c;padding:2px 6px;font-size:16px}.muted{color:#64748b;font-size:12px}
+.ok{color:#15803d}.err{color:#b91c1c}#msg{font-size:12px;white-space:pre-wrap;margin-top:6px}label.c{display:flex;gap:6px;align-items:center;font-size:12px}label.c input{width:auto}
+details summary{cursor:pointer;font-size:12px;color:#334155}
 </style></head><body>
-<h1>EPIL Portal – WorkIndia</h1>
-<p>Open the WorkIndia applicants page, then press “Scan this page”.</p>
-<button id="scan">Scan this page</button>
-<label for="url">Portal Inbound URL (Settings → Webhook)</label>
-<input id="url" placeholder="https://epil-recruitment.epil.workers.dev/api/public/inbound/…">
-<button id="save" class="sec">Save & test connection</button>
-<div id="msg"></div>
+<div class="hd"><b>EPIL Portal – WorkIndia</b><div>Applicants → Outward → Review queue</div></div>
+
+<div class="sec">
+  <div class="t">This page</div>
+  <div id="here" class="muted">Reading…</div>
+  <div class="row"><button id="scan">Scan & send this page</button><button id="savepage" class="s">Save this page for auto</button></div>
+  <div id="savebox" style="display:none;margin-top:8px">
+    <select id="savereq"></select>
+    <div class="row"><button id="saveok">Save</button><button id="savecancel" class="s">Cancel</button></div>
+  </div>
+  <div id="jobsbox" style="display:none;margin-top:8px"></div>
+</div>
+
+<div class="sec">
+  <div class="t">Saved WorkIndia pages (<span id="n">0</span>)</div>
+  <div id="pages" class="muted">None yet – open a job's applicants page and press “Save this page for auto”.</div>
+  <div class="row"><button id="all">Fetch all now</button></div>
+  <div class="row" style="align-items:center">
+    <label class="c"><input type="checkbox" id="auto"> Auto fetch every</label>
+    <select id="mins" style="flex:0 0 90px"><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option></select>
+  </div>
+  <div class="muted" style="margin-top:4px">Auto works while Chrome is open and WorkIndia is logged in.</div>
+  <div id="last" class="muted" style="margin-top:6px"></div>
+</div>
+
+<div class="sec">
+  <details id="setup"><summary>Portal connection</summary>
+    <div style="margin-top:6px"><input id="url" placeholder="Inbound URL from portal Settings"></div>
+    <div class="row"><button id="save" class="s">Save & test connection</button></div>
+  </details>
+  <div id="msg"></div>
+</div>
 <script src="popup.js"></script>
 </body></html>

@@ -14,8 +14,13 @@ export async function addIntake(b, { channel, raw } = {}) {
   if (!name && mobile.length !== 10) return { skipped: 'no name or mobile' };
   const ext = clean(b.external_id);
   const reqId = b.requirement_id ? Number(b.requirement_id) || null : null;
-  if (ext && (await get('SELECT id FROM intake WHERE external_id=? AND source IS ?', ext, clean(b.source)?.toUpperCase() ?? null))) return { skipped: 'already captured' };
-  if (mobile.length === 10 && (await get(`SELECT id FROM intake WHERE mobile=? AND requirement_id IS ? AND status='pending'`, mobile, reqId))) return { skipped: 'already in the queue' };
+  if (ext && (await get('SELECT id FROM intake WHERE external_id=? AND source IS ? AND requirement_id IS ?', ext, clean(b.source)?.toUpperCase() ?? null, reqId))) return { skipped: 'already captured' };
+  // auto capture runs again and again: the same mobile for the same job comes in only once
+  // (also when it was already moved to Outward or rejected, or is already an Outward entry for that job)
+  if (mobile.length === 10) {
+    if (await get('SELECT id FROM intake WHERE mobile=? AND requirement_id IS ?', mobile, reqId)) return { skipped: 'already captured' };
+    if (reqId && (await get(`SELECT id FROM candidates WHERE substr(replace(replace(mobile,' ',''),'-',''), -10)=? AND requirement_id=?`, mobile, reqId))) return { skipped: 'already in Outward' };
+  }
   const v = {
     ...Object.fromEntries(INTAKE_FIELDS.map((k) => [k, clean(b[k])])),
     name: name ? name.replace(/\s+/g, ' ') : null, mobile: mobile || null, requirement_id: reqId,
