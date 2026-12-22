@@ -75,6 +75,13 @@ async function sourceFrom(src) {
 // { name, mobile, email, platform, job_code, external_id, resume_url, resume_text, experience_years, current_ctc, expected_ctc,
 //   notice_period, location, qualification, skills, current_company }
 // Everything goes to the Review queue (Outward → Review queue); HR checks it and moves it to Outward.
+// open requirements for the capture extension's "Requirement (Inward)" list
+r.get('/inbound/:token/requirements', async (req, res) => {
+  const token = await setting('inbound_token');
+  if (!token || req.params.token !== token) throw httpError(401, 'Invalid token');
+  res.json(await all(`SELECT code, designation, company FROM requirements WHERE status='Open' ORDER BY id DESC`));
+});
+
 r.post('/inbound/:token', upload.single('resume'), async (req, res) => {
   const token = await setting('inbound_token');
   if (!token || req.params.token !== token) throw httpError(401, 'Invalid token');

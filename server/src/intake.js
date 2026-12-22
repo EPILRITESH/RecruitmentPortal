@@ -20,7 +20,7 @@ export async function addIntake(b, { channel, raw } = {}) {
     ...Object.fromEntries(INTAKE_FIELDS.map((k) => [k, clean(b[k])])),
     name: name ? name.replace(/\s+/g, ' ') : null, mobile: mobile || null, requirement_id: reqId,
     source: clean(b.source)?.toUpperCase() || null, skills: Array.isArray(b.skills) ? b.skills.join(', ') : clean(b.skills),
-    experience_years: b.experience_years != null && b.experience_years !== '' ? parseFloat(String(b.experience_years).replace(/[^\d.]/g, '')) || null : null,
+    experience_years: (() => { const n = parseFloat(String(b.experience_years ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : null; })(),
   };
   const x = await run(`INSERT INTO intake(${INTAKE_FIELDS.join(',')}, channel, external_id, raw, created_at) VALUES(${INTAKE_FIELDS.map(() => '?').join(',')},?,?,?,?)`,
     ...INTAKE_FIELDS.map((k) => v[k]), channel || null, ext, raw ? JSON.stringify(raw).slice(0, 20000) : null, now());

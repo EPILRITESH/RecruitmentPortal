@@ -15,7 +15,7 @@ r.get('/intake', async (req, res) => {
   const status = req.query.status || 'pending';
   const q = req.query.q ? `%${req.query.q}%` : null;
   const rows = await all(`SELECT i.id, ${INTAKE_FIELDS.filter((k) => k !== 'resume_text').map((k) => `i.${k}`).join(', ')}, length(i.resume_text) AS text_len,
-      i.channel, i.status, i.candidate_id, i.remark, i.created_at, i.reviewed_at, r.code AS req_code, r.designation, r.company, cc.code AS cand_code
+      i.channel, i.status, i.candidate_id, i.remark, substr(i.raw, 1, 8000) AS raw, i.created_at, i.reviewed_at, r.code AS req_code, r.designation, r.company, cc.code AS cand_code
     FROM intake i LEFT JOIN requirements r ON r.id=i.requirement_id LEFT JOIN candidates cc ON cc.id=i.candidate_id
     WHERE i.status=? AND (? IS NULL OR i.name LIKE ? OR i.mobile LIKE ? OR i.email LIKE ? OR i.source LIKE ?)
     ORDER BY i.id DESC LIMIT 500`, status, q, q, q, q, q);

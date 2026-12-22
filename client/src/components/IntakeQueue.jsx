@@ -74,6 +74,8 @@ function EditModal({ row, reqs, onClose, onSaved }) {
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   const extra = EXTRA.filter(([k]) => row[k] != null && row[k] !== '');
+  let pageText = null;
+  try { pageText = row.raw ? JSON.parse(row.raw).page_text : null; } catch { pageText = null; }
   return (
     <Modal open wide sticky onClose={onClose} title={`Outward form – check entry (${row.source || 'auto'})`}
       footer={<><Button variant="secondary" onClick={() => save(false)} loading={busy}>Save (check later)</Button><Button icon={ArrowRight} onClick={() => save(true)} loading={busy}>{busy && file ? 'Saving & scoring CV…' : 'Submit to Outward'}</Button></>}>
@@ -112,6 +114,12 @@ function EditModal({ row, reqs, onClose, onSaved }) {
           <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Also received from {row.source || 'the portal'} (saved on the candidate)</div>
           <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">{extra.map(([k, l]) => <div key={k} className="flex gap-2"><dt className="text-slate-400">{l}:</dt><dd className="text-slate-700">{row[k]}</dd></div>)}</dl>
         </div>
+      )}
+      {pageText && (
+        <details className="mt-3 rounded-lg border border-slate-200 p-3 text-sm">
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-slate-500">Text captured from the {row.source || 'job portal'} page – compare with the form</summary>
+          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs text-slate-600">{pageText}</pre>
+        </details>
       )}
       <div className="mt-3"><ErrorBox error={err} /></div>
     </Modal>
@@ -154,7 +162,7 @@ export default function IntakeQueue({ onImport }) {
   return (
     <div>
       <div className="mb-3 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-sm text-indigo-900">
-        Applicants captured automatically (job-portal capture, webhook, Excel, CVs) wait here. Check each one – or tick many – and move them to Outward. Nothing reaches the Outward sheet until it is checked here.
+        Applicants captured automatically (job-portal capture, webhook, Excel, CVs) wait here. Check each one – or tick many – and move them to Outward. Nothing reaches the Outward sheet until it is checked here. WorkIndia: use the one-click extension (Settings → <a className="underline" href="/settings">WorkIndia → portal</a>).
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <Tabs value={status} onChange={setStatus} tabs={[{ value: 'pending', label: 'To check', count: counts.pending || 0 }, { value: 'approved', label: 'Moved to Outward', count: counts.approved || 0 }, { value: 'rejected', label: 'Rejected', count: counts.rejected || 0 }]} />

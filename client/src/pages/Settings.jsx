@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Trash2, Save } from 'lucide-react';
+import { Plus, Trash2, Save, Download, Copy } from 'lucide-react';
 import { api, ROLE_LABEL } from '../api';
 import { useApi, Card, PageHeader, Spinner, Tabs, Button, Field, Select, Modal, Badge, toast, ErrorBox } from '../components/ui';
 
@@ -97,6 +97,19 @@ function General() {
           hint='POST JSON: {"name","mobile","email","platform":"NAUKRI","job_code":"IN-170","resume_url",...} – keep this URL private.'>
           <input className="input font-mono text-xs" readOnly value={f.inbound_url || ''} onFocus={(e) => e.target.select()} />
         </Field>
+      </Card>
+      <Card title="WorkIndia → portal (Chrome extension)" actions={<a href="/downloads/epil-workindia-extension.zip" download><Button size="sm" icon={Download}>Download extension</Button></a>}>
+        <p className="mb-3 text-sm text-slate-600">On the WorkIndia employer page, one click sends the applicants (name, mobile, experience, salary, place, CV) to <b>Outward → Review queue</b>. HR checks them there and submits them to Outward.</p>
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-700">
+          <li>Click <b>Download extension</b> and unzip the file (right-click → Extract All). Keep the folder <code>epil-workindia-extension</code> – do not delete it.</li>
+          <li>In Chrome open <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>) and switch on <b>Developer mode</b> (top right).</li>
+          <li>Click <b>Load unpacked</b> and choose the <code>epil-workindia-extension</code> folder. Pin the green <b>E</b> icon from the puzzle-piece menu.</li>
+          <li>Click the <b>E</b> icon → paste this URL → <b>Save & test connection</b> (it should say Connected ✔):
+            <div className="mt-1 flex gap-2"><input className="input font-mono text-xs" readOnly value={f.inbound_url || ''} onFocus={(e) => e.target.select()} />
+              <Button size="sm" variant="secondary" icon={Copy} onClick={() => { navigator.clipboard.writeText(f.inbound_url || ''); toast('Copied'); }}>Copy</Button></div></li>
+          <li>Daily: log in to WorkIndia → open your job's applicants (mobile numbers visible) → <b>E</b> icon → <b>Scan this page</b> → choose the requirement → <b>Send</b>.</li>
+          <li>Numbers hidden on the list? Open the candidate, select their details with the mouse → right-click → <b>Send selected candidate to EPIL Portal</b>.</li>
+        </ol>
       </Card>
     </div>
   );

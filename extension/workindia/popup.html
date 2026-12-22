@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body{font:13px system-ui,Segoe UI,Arial;width:320px;margin:0;padding:14px;color:#0f172a}
+h1{font-size:15px;margin:0 0 2px}p{color:#64748b;margin:0 0 10px;font-size:12px}
+label{font-size:12px;font-weight:600;display:block;margin:8px 0 4px}
+input{width:100%;box-sizing:border-box;padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace}
+button{width:100%;padding:9px;border:0;border-radius:6px;background:#1f6f54;color:#fff;font-weight:600;cursor:pointer;margin-top:8px;font-size:13px}
+button.sec{background:#e2e8f0;color:#0f172a}#msg{margin-top:8px;font-size:12px;white-space:pre-wrap}
+.ok{color:#15803d}.err{color:#b91c1c}
+</style></head><body>
+<h1>EPIL Portal – WorkIndia</h1>
+<p>Open the WorkIndia applicants page, then press “Scan this page”.</p>
+<button id="scan">Scan this page</button>
+<label for="url">Portal Inbound URL (Settings → Webhook)</label>
+<input id="url" placeholder="https://epil-recruitment.epil.workers.dev/api/public/inbound/…">
+<button id="save" class="sec">Save & test connection</button>
+<div id="msg"></div>
+<script src="popup.js"></script>
+</body></html>

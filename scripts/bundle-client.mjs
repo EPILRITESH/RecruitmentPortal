@@ -5,7 +5,7 @@ import path from 'node:path';
 
 const dist = path.resolve('client/dist');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain' };
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain', '.zip': 'application/zip' };
 const files = {};
 (function walk(dir) {
   for (const f of fs.readdirSync(dir)) {

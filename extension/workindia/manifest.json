@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "EPIL Portal – WorkIndia capture",
+  "version": "1.0.0",
+  "description": "Send WorkIndia applicants to the EPIL Recruitment Portal review queue (Outward → Review queue).",
+  "permissions": ["activeTab", "scripting", "storage", "contextMenus"],
+  "host_permissions": ["https://*.workindia.in/*", "https://epil-recruitment.epil.workers.dev/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "EPIL Portal – WorkIndia capture" },
+  "icons": { "128": "icon128.png" }
+}
