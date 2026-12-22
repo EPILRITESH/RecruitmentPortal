@@ -117,6 +117,10 @@ function Cells({ f, onOpen, onWhatsApp, onView }) {
   ];
 }
 
+// Outward status tabs (server: OUT_STATUS in routes/mis.js)
+const OUT_TABS = [['all', 'All'], ['open', 'Open'], ['closed', 'Closed'], ['future', 'Future'], ['hold', 'Hold'], ['selected', 'Selected'],
+  ['joined', 'Joined'], ['rejected', 'Rejected'], ['dropped', 'Dropped'], ['left', 'Left / Not joined']];
+
 /** stage = inward | outward | onboarding */
 export default function FmsSheet({ stage, defaultStatus = 'all' }) {
   const [status, setStatus] = useState(defaultStatus);
@@ -124,8 +128,18 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
   const [company, setCompany] = useState('');
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(300);
+  const [step, setStep] = useState(''); // Outward: pending at this step
+  const [late, setLate] = useState(false); // Outward: only rows with a late pending step
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const { names } = useMasters();
-  const { data, loading, reload } = useApi(`/fms/${stage}?status=${status}&source=${encodeURIComponent(source)}&company=${encodeURIComponent(company)}&q=${encodeURIComponent(q)}&limit=${limit}`, [stage, status, source, company, q, limit]);
+  const { data, loading, reload } = useApi(`/fms/${stage}?status=${status}&source=${encodeURIComponent(source)}&company=${encodeURIComponent(company)}&q=${encodeURIComponent(q)}&limit=${limit}&step=${step}&late=${late ? 1 : ''}&from=${from}&to=${to}`, [stage, status, source, company, q, limit, step, late, from, to]);
+  const [steps0, setSteps0] = useState([]); // keep the step list while loading
+  useEffect(() => { if (data?.steps?.length) setSteps0(data.steps); }, [data]);
+  const counts = data?.counts;
+  const stepCount = Object.fromEntries((data?.stepCounts || []).map((x) => [x.code, x]));
+  const filtered = status !== defaultStatus || source || company || q || step || late || from || to;
+  const clear = () => { setStatus(defaultStatus); setSource(''); setCompany(''); setQ(''); setStep(''); setLate(false); setFrom(''); setTo(''); };
   const [task, setTask] = useState(null);
   const [editId, setEditId] = useState(null); // outward entry being edited
   const [waFor, setWaFor] = useState(null); // Step 6: send the interview form link on WhatsApp
@@ -140,10 +154,29 @@ export default function FmsSheet({ stage, defaultStatus = 'all' }) {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Tabs value={status} onChange={setStatus} tabs={[{ value: 'all', label: 'All' }, { value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }]} />
+        {stage === 'outward' ? (
+          <Tabs value={status} onChange={setStatus} tabs={OUT_TABS.map(([value, label]) => ({ value, label, count: counts?.[value] }))} />
+        ) : <Tabs value={status} onChange={setStatus} tabs={[{ value: 'all', label: 'All' }, { value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }]} />}
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        {stage === 'outward' && <>
+          <select className="input !w-64" value={step} onChange={(e) => setStep(e.target.value)} title="Show candidates waiting at this step">
+            <option value="">All steps (pending at any step)</option>
+            {steps0.map((s) => {
+              const c = stepCount[s.code];
+              return <option key={s.code} value={s.code}>Step {s.no} – {s.name}{c ? ` (${c.n} pending${c.late ? `, ${c.late} late` : ''})` : ' (0)'}</option>;
+            })}
+          </select>
+          <label className="flex items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" className="h-4 w-4 accent-red-600" checked={late} onChange={(e) => setLate(e.target.checked)} />Late only</label>
+          <div className="flex items-center gap-1.5 text-sm text-slate-500" title="Outward entry date">
+            Entry<input type="date" className="input !w-auto" value={from} onChange={(e) => setFrom(e.target.value)} />
+            to<input type="date" className="input !w-auto" value={to} onChange={(e) => setTo(e.target.value)} />
+          </div>
+        </>}
         <div className="w-48"><Select value={company} onChange={(e) => setCompany(e.target.value)} placeholder="All companies" options={names('company')} /></div>
         {stage !== 'inward' && <div className="w-44"><Select value={source} onChange={(e) => setSource(e.target.value)} placeholder="All platforms" options={names('source')} /></div>}
         <input className="input !w-56" placeholder="Search ID, name, mobile…" value={q} onChange={(e) => setQ(e.target.value)} />
+        {filtered && <button type="button" className="text-sm text-indigo-600 hover:underline" onClick={clear}>Clear filters</button>}
       </div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <SheetLegend />

@@ -165,6 +165,17 @@ r.get('/mis/list', async (req, res) => {
   res.json(rows);
 });
 
+// Outward status tabs → candidate filter
+const OUT_STATUS = {
+  open: `c.status IN ('Active','Selected')`,
+  closed: `c.status NOT IN ('Active','Selected')`,
+  future: `c.status='Future Hold'`,
+  // interview result "Hold": waiting on the hold follow-up (Step 9) or the 2nd interview (Step 10)
+  hold: `(c.status='Active' AND EXISTS(SELECT 1 FROM step_instances h WHERE h.entity_type='candidate' AND h.entity_id=c.id AND h.step_code IN ('S09','S10') AND h.state='pending'))`,
+  selected: `c.status='Selected'`, joined: `c.status='Joined'`, rejected: `c.status='Rejected'`, dropped: `c.status='Dropped'`,
+  left: `c.status IN ('Left','Not Joined')`,
+};
+
 // Plan vs Actual grid – the FMS sheet view (rows = records, columns = steps)
 r.get('/fms/:stage', async (req, res) => {
   const stage = req.params.stage;
@@ -174,12 +185,36 @@ r.get('/fms/:stage', async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 300, 1000);
   const q = req.query.q ? `%${req.query.q}%` : null;
   let base;
+  let counts = null;
+  let stepCounts = null;
   if (stage === 'inward') {
     base = { sql: `SELECT id, code, designation || ' – ' || company AS name, requirement_by AS source, company, designation, status, created_at FROM requirements
       WHERE created_at BETWEEN ? AND ? AND (? IS NULL OR company=?) ${status === 'open' ? `AND status IN ('Open','On Hold')` : status === 'closed' ? `AND status NOT IN ('Open','On Hold')` : ''} AND (? IS NULL OR code LIKE ? OR designation LIKE ? OR company LIKE ?) ORDER BY id DESC LIMIT ${limit}`, p: [from, to, company, company, q, q, q, q], et: 'requirement' };
   } else if (stage === 'outward') {
+    // filters other than the status tab (also used for the tab / step counts)
+    const step = req.query.step || null;
+    const late = req.query.late === '1';
+    const n0 = now();
+    const where = `c.created_at BETWEEN ? AND ? AND (? IS NULL OR r.company=?) AND (? IS NULL OR c.source=?) AND (? IS NULL OR c.code LIKE ? OR c.name LIKE ? OR c.mobile LIKE ?)`;
+    const wp = [from, to, company, company, source, source, q, q, q, q];
+    const stepCond = step || late ? `AND EXISTS(SELECT 1 FROM step_instances p WHERE p.entity_type='candidate' AND p.entity_id=c.id AND p.state='pending'
+      ${step ? 'AND p.step_code=?' : ''} ${late ? 'AND p.planned_at < ?' : ''})` : '';
+    const sp = [...(step ? [step] : []), ...(late ? [n0] : [])];
+    const stCond = OUT_STATUS[status] ? `AND ${OUT_STATUS[status]}` : '';
     base = { sql: `SELECT c.id, c.code, c.name, c.source, r.company, r.designation, c.status, c.created_at, c.ai_score, c.ai_summary, c.resume_url, c.resume_path, (c.resume_path IS NOT NULL OR length(c.resume_text) > 300) AS has_cv, (NULLIF(r.jd_text,'') IS NOT NULL OR r.jd_id IS NOT NULL) AS has_jd FROM candidates c LEFT JOIN requirements r ON r.id=c.requirement_id
-      WHERE c.created_at BETWEEN ? AND ? AND (? IS NULL OR r.company=?) AND (? IS NULL OR c.source=?) ${status === 'open' ? `AND c.status IN ('Active','Selected')` : status === 'closed' ? `AND c.status NOT IN ('Active','Selected')` : ''} AND (? IS NULL OR c.code LIKE ? OR c.name LIKE ? OR c.mobile LIKE ?) ORDER BY c.id DESC LIMIT ${limit}`, p: [from, to, company, company, source, source, q, q, q, q], et: 'candidate' };
+      WHERE ${where} ${stCond} ${stepCond} ORDER BY c.id DESC LIMIT ${limit}`, p: [...wp, ...sp], et: 'candidate' };
+    // counts for the status tabs (with the step filter) and for the step list (with the status tab)
+    const byStatus = await all(`SELECT c.status, COUNT(*) AS n, SUM(${OUT_STATUS.hold}) AS hold FROM candidates c LEFT JOIN requirements r ON r.id=c.requirement_id
+      WHERE ${where} ${stepCond} GROUP BY c.status`, ...wp, ...sp);
+    const cnt = (f) => byStatus.filter((x) => f(x.status)).reduce((a, x) => a + x.n, 0);
+    counts = {
+      all: cnt(() => true), open: cnt((x) => ['Active', 'Selected'].includes(x)), closed: cnt((x) => !['Active', 'Selected'].includes(x)),
+      future: cnt((x) => x === 'Future Hold'), hold: byStatus.reduce((a, x) => a + (x.hold || 0), 0), selected: cnt((x) => x === 'Selected'),
+      joined: cnt((x) => x === 'Joined'), rejected: cnt((x) => x === 'Rejected'), dropped: cnt((x) => x === 'Dropped'), left: cnt((x) => ['Left', 'Not Joined'].includes(x)),
+    };
+    stepCounts = await all(`SELECT p.step_code AS code, COUNT(*) AS n, SUM(p.planned_at < ?) AS late FROM step_instances p
+      JOIN candidates c ON c.id=p.entity_id LEFT JOIN requirements r ON r.id=c.requirement_id
+      WHERE p.entity_type='candidate' AND p.state='pending' AND ${where} ${stCond} GROUP BY p.step_code`, n0, ...wp);
   } else {
     base = { sql: `SELECT o.id, o.code, c.name, c.source, r.company, r.designation, o.status, o.joining_date AS created_at FROM onboardings o JOIN candidates c ON c.id=o.candidate_id LEFT JOIN requirements r ON r.id=c.requirement_id
       WHERE COALESCE(o.joining_date,o.created_at) BETWEEN ? AND ? AND (? IS NULL OR r.company=?) AND (? IS NULL OR c.source=?) ${status === 'open' ? `AND o.status IN ('Pre-Onboarding','Joined')` : status === 'closed' ? `AND o.status NOT IN ('Pre-Onboarding','Joined')` : ''} AND (? IS NULL OR o.code LIKE ? OR c.name LIKE ? OR c.mobile LIKE ?) ORDER BY o.id DESC LIMIT ${limit}`, p: [from, to, company, company, source, source, q, q, q, q], et: 'onboarding' };
@@ -194,7 +229,7 @@ r.get('/fms/:stage', async (req, res) => {
     const cells = byEnt[x.id] || {};
     const flow = Object.fromEntries(flowStatuses(steps, cells, n).map((f) => [f.code, f]));
     return { ...x, cells, flow };
-  }), entity_type: base.et });
+  }), entity_type: base.et, counts, stepCounts });
 });
 
 export default r;
