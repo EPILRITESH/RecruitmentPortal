@@ -7,6 +7,7 @@ import { StepTracker, TaskModal } from '../components/workflow';
 import MessageModal from '../components/MessageModal';
 import { INTERVIEW_FORM } from '../public/Apply';
 import { CandidateForm, pdfPageImage } from '../components/forms';
+import { FormPdfButton } from './InterviewForms';
 
 const FIELDS = [
   ['mobile', 'Mobile'], ['email', 'Email'], ['source', 'Source'], ['consultancy_email', 'Consultancy email'], ['current_company', 'Current company'],
@@ -115,7 +116,7 @@ export default function CandidateDetail() {
           {c.form_data && (() => {
             const a = JSON.parse(c.form_data);
             return (
-              <Card title={`Interview form (filled ${fmtDate(c.form_at)})`}>
+              <Card title={`Interview form (filled ${fmtDate(c.form_at)})`} actions={<FormPdfButton r={{ ...c, form_data: a }} variant="secondary" label="Download PDF" />}>
                 <div className="space-y-4">
                   {INTERVIEW_FORM.filter((sec) => sec.fields.some(([k]) => a[k])).map((sec) => (
                     <div key={sec.title}>

@@ -1,9 +1,22 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, FileText, Link2, Download, Copy, ExternalLink, Eye, Share2, MessageCircle } from 'lucide-react';
+import { Search, FileText, Link2, Download, Copy, ExternalLink, Eye, Share2, MessageCircle, FileDown } from 'lucide-react';
 import { api, fmtDate, fileUrl } from '../api';
 import { useApi, Spinner, Empty, Button, PageHeader, Modal, Tabs, Badge, toast } from '../components/ui';
 import { INTERVIEW_FORM } from '../public/Apply';
+import { downloadFormsPdf, formPdfName } from '../formPdf';
+
+// PDF of one form (row button / view window)
+export function FormPdfButton({ r, size = 'sm', variant = 'ghost', label = 'PDF' }) {
+  const [busy, setBusy] = useState(false);
+  const go = async (e) => {
+    e?.stopPropagation();
+    setBusy(true);
+    try { await downloadFormsPdf([r], formPdfName(r)); } catch (err) { toast(`PDF failed: ${err.message}`, 'error'); }
+    setBusy(false);
+  };
+  return <Button size={size} variant={variant} icon={FileDown} disabled={busy} onClick={go}>{busy ? 'Making…' : label}</Button>;
+}
 
 // Interview Forms – answers candidates submit on their personal link (/apply/<token>, Step 6 "Interview Form Filled / Resume Attached").
 const ALL_FIELDS = INTERVIEW_FORM.flatMap((s) => s.fields.map(([k, label]) => [k, label]));
@@ -102,7 +115,7 @@ function FormView({ r, onClose }) {
   const a = r.form_data;
   return (
     <Modal open wide onClose={onClose} title={`Interview form – ${r.name}`}
-      footer={<>{r.code !== 'Not linked' && <Link to={`/candidates/${r.id}`}><Button variant="secondary" icon={ExternalLink}>Open candidate</Button></Link>}<Button onClick={onClose}>Close</Button></>}>
+      footer={<><FormPdfButton r={r} size={undefined} variant="secondary" label="Download PDF" />{r.code !== 'Not linked' && <Link to={`/candidates/${r.id}`}><Button variant="secondary" icon={ExternalLink}>Open candidate</Button></Link>}<Button onClick={onClose}>Close</Button></>}>
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
         <span>{r.code}</span><span>{r.mobile}</span><span>{r.designation}{r.company ? ` · ${r.company}` : ''}</span><span>Filled {fmtDate(r.form_at)}</span>
       </div>
@@ -132,10 +145,35 @@ export default function InterviewForms() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [view, setView] = useState(null);
+  const [sel, setSel] = useState(() => new Set());
+  const [pdfBusy, setPdfBusy] = useState(null);
   const { data, loading, reload } = useApi(`/interview-forms?q=${encodeURIComponent(q)}&from=${from}&to=${to}`, [q, from, to]);
   const filled = data?.filled || [];
   const waiting = data?.waiting || [];
   const unlinked = data?.unlinked || [];
+  // rows of the open tab, as the PDF needs them
+  const tabRows = tab === 'filled' ? filled.map((r) => ({ ...r, key: `c${r.id}` }))
+    : tab === 'unlinked' ? unlinked.map((r) => ({ ...r, key: `u${r.id}`, code: 'Not linked', resume_path: r.form_data?.resume_file })) : [];
+  const picked = tabRows.filter((r) => sel.has(r.key));
+  const toggle = (k) => setSel((s0) => { const s1 = new Set(s0); if (s1.has(k)) s1.delete(k); else s1.add(k); return s1; });
+  const allOn = tabRows.length > 0 && tabRows.every((r) => sel.has(r.key));
+  const toggleAll = () => setSel(allOn ? new Set() : new Set(tabRows.map((r) => r.key)));
+  const changeTab = (t) => { setTab(t); setSel(new Set()); };
+  const bulkPdf = async () => {
+    const rows = picked.length ? picked : tabRows;
+    if (!rows.length) return;
+    if (rows.length > 150 && !window.confirm(`Make one PDF of ${rows.length} forms? This can take a few minutes. (Tip: tick only the forms you need, or narrow the dates.)`)) return;
+    setPdfBusy([0, rows.length]);
+    try {
+      const stamp = new Date().toISOString().slice(0, 10);
+      await downloadFormsPdf(rows, rows.length === 1 ? formPdfName(rows[0]) : `Interview-forms-${rows.length}-${stamp}.pdf`, (d, t) => setPdfBusy([d, t]));
+      toast(`PDF downloaded – ${rows.length} form${rows.length > 1 ? 's' : ''}`);
+    } catch (err) { toast(`PDF failed: ${err.message}`, 'error'); }
+    setPdfBusy(null);
+  };
+  const Check = ({ k }) => <td className="td w-8" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={sel.has(k)} onChange={() => toggle(k)} /></td>;
+  const CheckAll = () => <th className="th w-8"><input type="checkbox" checked={allOn} onChange={toggleAll} title="Select all" /></th>;
+
   const link = async (r) => {
     const code = window.prompt(`Link the form of ${r.name} (${r.mobile}) to which outward entry? Enter the code, e.g. OUT-3301`);
     if (!code) return;
@@ -145,9 +183,12 @@ export default function InterviewForms() {
   return (
     <div>
       <PageHeader title="Interview Forms" subtitle="Answers candidates submit on their interview form link (Step 6 – Interview Form Filled / Resume Attached). Step 6 is completed automatically when a form comes in."
-        actions={<><CommonFormLinkButton variant="primary" />{tab === 'filled' && filled.length > 0 && <Button variant="secondary" icon={Download} onClick={() => csv(filled)}>Export (Excel / CSV)</Button>}</>} />
+        actions={<><CommonFormLinkButton variant="primary" />
+          {tabRows.length > 0 && <Button variant="secondary" icon={FileDown} disabled={!!pdfBusy} onClick={bulkPdf}>
+            {pdfBusy ? `Making PDF… ${pdfBusy[0]}/${pdfBusy[1]}` : picked.length ? `Download PDF (${picked.length} selected)` : `Download all as PDF (${tabRows.length})`}</Button>}
+          {tab === 'filled' && filled.length > 0 && <Button variant="secondary" icon={Download} onClick={() => csv(filled)}>Export (Excel / CSV)</Button>}</>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Tabs value={tab} onChange={setTab} tabs={[{ value: 'filled', label: 'Filled forms', count: filled.length }, { value: 'waiting', label: 'Waiting to fill', count: waiting.length }, { value: 'unlinked', label: 'Not linked', count: unlinked.length }]} />
+        <Tabs value={tab} onChange={changeTab} tabs={[{ value: 'filled', label: 'Filled forms', count: filled.length }, { value: 'waiting', label: 'Waiting to fill', count: waiting.length }, { value: 'unlinked', label: 'Not linked', count: unlinked.length }]} />
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input className="input !pl-9" placeholder="Search name, mobile, code, designation, company…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -165,13 +206,14 @@ export default function InterviewForms() {
           <div className="card overflow-x-auto">
             <table className="w-full">
               <thead><tr>
-                <th className="th">Filled on</th><th className="th">Candidate</th><th className="th">Position</th><th className="th">Qualification</th>
+                <CheckAll /><th className="th">Filled on</th><th className="th">Candidate</th><th className="th">Position</th><th className="th">Qualification</th>
                 <th className="th">Fresher / Exp.</th><th className="th">Current → Expected salary</th><th className="th">Notice</th><th className="th">Attachments</th><th className="th" />
               </tr></thead>
               <tbody>{filled.map((r) => {
                 const a = r.form_data;
                 return (
-                  <tr key={r.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setView(r)}>
+                  <tr key={r.id} className={`cursor-pointer hover:bg-slate-50 ${sel.has(`c${r.id}`) ? 'bg-indigo-50/60' : ''}`} onClick={() => setView(r)}>
+                    <Check k={`c${r.id}`} />
                     <td className="td whitespace-nowrap text-xs text-slate-500">{fmtDate(r.form_at)}</td>
                     <td className="td"><div className="text-sm font-medium text-slate-800">{r.name}</div><div className="text-xs text-slate-400">{r.code} · {r.mobile}</div></td>
                     <td className="td text-sm">{r.designation || a.position || '—'}<div className="text-xs text-slate-400">{r.company}</div></td>
@@ -180,7 +222,7 @@ export default function InterviewForms() {
                     <td className="td whitespace-nowrap text-sm">{a.current_salary || '—'} → {a.expected_salary || '—'}</td>
                     <td className="td text-sm">{a.notice_period || '—'}</td>
                     <td className="td" onClick={(e) => e.stopPropagation()}><Files r={r} /></td>
-                    <td className="td"><Button size="sm" variant="ghost" icon={Eye} onClick={() => setView(r)}>View</Button></td>
+                    <td className="td whitespace-nowrap" onClick={(e) => e.stopPropagation()}><Button size="sm" variant="ghost" icon={Eye} onClick={() => setView(r)}>View</Button><FormPdfButton r={r} /></td>
                   </tr>
                 );
               })}</tbody>
@@ -192,12 +234,13 @@ export default function InterviewForms() {
           <div className="card overflow-x-auto">
             <div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">Forms filled (common link / old Google Form) whose mobile number has no outward entry. They are attached automatically when an outward entry with the same mobile is made – or link one by hand.</div>
             <table className="w-full">
-              <thead><tr><th className="th">Filled on</th><th className="th">Name</th><th className="th">Position</th><th className="th">Qualification</th><th className="th">Fresher / Exp.</th><th className="th">Source</th><th className="th" /></tr></thead>
+              <thead><tr><CheckAll /><th className="th">Filled on</th><th className="th">Name</th><th className="th">Position</th><th className="th">Qualification</th><th className="th">Fresher / Exp.</th><th className="th">Source</th><th className="th" /></tr></thead>
               <tbody>{unlinked.map((r) => {
                 const a = r.form_data;
                 const row = { ...r, code: 'Not linked', resume_path: a.resume_file };
                 return (
-                  <tr key={r.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setView(row)}>
+                  <tr key={r.id} className={`cursor-pointer hover:bg-slate-50 ${sel.has(`u${r.id}`) ? 'bg-indigo-50/60' : ''}`} onClick={() => setView(row)}>
+                    <Check k={`u${r.id}`} />
                     <td className="td whitespace-nowrap text-xs text-slate-500">{fmtDate(r.form_at)}</td>
                     <td className="td"><div className="text-sm font-medium text-slate-800">{r.name}</div><div className="text-xs text-slate-400">{r.mobile}</div></td>
                     <td className="td text-sm">{a.position || '—'}</td>
@@ -206,6 +249,7 @@ export default function InterviewForms() {
                     <td className="td text-xs text-slate-500">{r.source}</td>
                     <td className="td whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <Button size="sm" variant="ghost" icon={Eye} onClick={() => setView(row)}>View</Button>
+                      <FormPdfButton r={row} />
                       <Button size="sm" variant="secondary" icon={Link2} onClick={() => link(r)}>Link to outward</Button>
                     </td>
                   </tr>
