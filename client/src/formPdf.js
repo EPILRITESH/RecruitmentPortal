@@ -1,37 +1,50 @@
 // Interview form → PDF (one form, or many forms in one file – every candidate starts on a new page).
 // The form is drawn as an A4 page in the browser and photographed (html2canvas), so Hindi / Gujarati text and ₹ print correctly.
-import { INTERVIEW_FORM } from './public/Apply';
-import { fmtDate } from './api';
+// Same layout and the same 32 rows (in the same order) as the old Google-Form "CANDIDATE BIO-DATA" sheet
+const ROWS = [
+  ['employee_name', 'Employee Name'], ['contact', 'Contact Details'], ['address', 'Address(Present)'], ['email', 'Employee Email-id'],
+  ['age', 'Age'], ['reference', 'Reference?'], ['position', 'Which Position are you applying for?'],
+  ['qualification', 'What is your Highest Qualification?(आपकी उच्चतम योग्यता क्या है? )'],
+  ['qualification_year', 'In Which Year have you completed your qualification?\n( महीना और साल?)'],
+  ['ms_office', 'Do You know about Basic computer knowledge of M.s Office, M.S Excel ?'],
+  ['google_sheet', 'Do you have the knowledge of Google Sheet?\n( क्या आपको Google शीट का ज्ञान है?)'],
+  ['fresher_experienced', 'Are you Fresher or Experience ?'], ['last_company', 'Last Company Name'],
+  ['last_company_experience', 'Last Company Work Experience'], ['last_company_work', 'Last Company Work Details'],
+  ['why_change', 'Why did you change all the last company?\n(जॉब छोड़ने का कारण )'], ['current_salary', 'What is Your Current salary ?'],
+  ['expected_salary', 'What is Your Expected salary ?'], ['family', 'Who is there in the Family ?\nपरिवार में कौन-कौन है ?'],
+  ['family_work', 'Full work Details of all Family Person ?'], ['vehicle', 'Do you have a Vehicle 2W or 4W with a Licence ?'],
+  ['travel', 'How to Travel our Company?\n(हमारी कंपनी की यात्रा कैसे करें?)'],
+  ['travel_time', 'How Much time Does take to reach the company  from home\n( घर से कंपनी तक पहुंचने में कितना समय लगता है?)'],
+  ['notice_period', 'What is the notice period of the Current company?'], ['availability', 'Availability to Start Work?'],
+  ['experience_aligns', 'Your experience aligns with this role ?'],
+  ['second_company_work', 'Second Last Company Work Details  (if not, then skip it)'], ['second_company', 'Second Last Company Name (if not, then skip it)'],
+  ['second_company_experience', 'Second Last Company Work Experience (if not, then skip it)'], ['third_company', 'Third Last Company Name (if not, then skip it)'],
+  ['third_company_experience', 'Third Last Company Work Experience (if not, then skip it)'], ['third_company_work', 'Third Last Company Work Details  (if not, then skip it)'],
+];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const day = (d) => (d ? fmtDate(d) : ''); // same date/time as the portal shows
+// "2026-12-18 15:09:06" → "18/12/2026 15:09:06"; "2019-09-20" → "20/09/2019"; "2020-05" → "05/2020" (as stored, no time-zone shift)
+const dmy = (v) => {
+  const t = String(v ?? '').trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}${m[4] ? ` ${m[4].length === 5 ? `${m[4]}:00` : m[4]}` : ''}`;
+  m = t.match(/^(\d{4})-(\d{2})$/);
+  return m ? `${m[2]}/${m[1]}` : t;
+};
 const W = 794; // A4 width in CSS px (96 dpi)
+const B = '1.5px solid #000';
+const cell = (extra = '') => `border:${B};padding:3px 6px;font:700 12.5px Arial,'Noto Sans Devanagari',sans-serif;text-align:center;vertical-align:middle;white-space:pre-wrap;color:#000;${extra}`;
 
 function formHtml(r) {
   const a = r.form_data || {};
-  const meta = [
-    ['Candidate code', r.code], ['Name', r.name || a.employee_name], ['Mobile', r.mobile || a.contact],
-    ['Position', r.designation || a.position], ['Company', r.company], ['Candidate from', r.source], ['Form filled on', day(r.form_at)],
-  ].filter(([, v]) => v);
-  const files = [
-    r.resume_path ? 'Resume (uploaded)' : r.resume_url ? 'Resume (link)' : '', a.typing_file ? 'Typing test' : '', a.disc_file ? 'DISC test' : '',
-  ].filter(Boolean);
-  const sections = INTERVIEW_FORM.filter((s) => s.fields.some(([k]) => a[k])).map((s) => `
-    <div style="margin-top:14px;font:700 11px Arial;color:#1f4f8f;text-transform:uppercase;letter-spacing:.04em;border-bottom:1.5px solid #1f4f8f;padding-bottom:3px">${esc(s.title)}</div>
-    <table style="width:100%;border-collapse:collapse;margin-top:4px">${s.fields.filter(([k]) => a[k]).map(([k, label]) => `
-      <tr><td style="width:42%;padding:5px 8px 5px 0;vertical-align:top;font:11.5px Arial;color:#475569;border-bottom:1px solid #e2e8f0">${esc(label)}</td>
-      <td style="padding:5px 0;vertical-align:top;font:12.5px Arial;color:#0f172a;white-space:pre-wrap;border-bottom:1px solid #e2e8f0">${esc(a[k])}</td></tr>`).join('')}
-    </table>`).join('');
-  return `<div style="width:${W}px;box-sizing:border-box;padding:40px 46px;background:#fff;color:#0f172a;font-family:Arial,'Noto Sans','Noto Sans Devanagari','Noto Sans Gujarati',sans-serif">
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1f6f54;padding-bottom:8px">
-      <div><div style="font:700 19px Arial;color:#1f6f54">Eminent Paper Industries LLP</div><div style="font:12px Arial;color:#475569;margin-top:2px">Interview Form</div></div>
-      <div style="font:700 15px Arial;text-align:right">${esc(r.name || a.employee_name || '')}<div style="font:12px Arial;color:#475569">${esc(r.code && r.code !== 'Not linked' ? r.code : '')}</div></div>
-    </div>
-    <table style="width:100%;border-collapse:collapse;margin-top:10px;background:#f8fafc">${meta.map(([k, v], i) => (i % 2 === 0 ? '<tr>' : '') + `
-      <td style="padding:5px 8px;font:11px Arial;color:#64748b;width:16%">${esc(k)}</td><td style="padding:5px 8px;font:700 12px Arial;width:34%">${esc(v)}</td>` + (i % 2 === 1 || i === meta.length - 1 ? '</tr>' : '')).join('')}
+  const rows = ROWS.map(([k, label], i) => `<tr style="background:${i % 2 ? '#f2f2f2' : '#fff'}">
+      <td style="${cell('width:46px')}">${i + 1}</td><td style="${cell()}">${esc(label)}</td><td style="${cell('width:300px')}">${esc(dmy(a[k]))}</td></tr>`).join('');
+  return `<div style="width:${W}px;box-sizing:border-box;padding:56px 36px;background:#fff">
+    <table style="width:100%;border-collapse:collapse;border:${B}">
+      <tr><td colspan="3" style="${cell('background:#ffff00;height:58px;font-size:13px')}">CANDIDATE BIO-DATA</td></tr>
+      <tr style="background:#c0c0c0"><td style="${cell('width:46px;color:#1155cc;text-decoration:underline')}">Sr.no</td><td style="${cell()}">DATE</td><td style="${cell('width:300px')}">${esc(dmy(r.form_at))}</td></tr>
+      ${rows}
     </table>
-    ${sections || '<div style="margin-top:16px;font:12px Arial;color:#64748b">No answers on this form.</div>'}
-    ${files.length ? `<div style="margin-top:14px;font:11px Arial;color:#475569">Attachments in the portal: ${esc(files.join(', '))}</div>` : ''}
   </div>`;
 }
 
@@ -66,4 +79,4 @@ export async function downloadFormsPdf(rows, fileName, onProgress) {
   }
 }
 
-export const formPdfName = (r) => `Interview-form-${[r.code && r.code !== 'Not linked' ? r.code : '', r.name || r.form_data?.employee_name || r.mobile].filter(Boolean).join('-').replace(/[^\w.-]+/g, '_')}.pdf`;
+export const formPdfName = (r) => `FMS-26B_INTERVIEW_FORM_-_${String(r.name || r.form_data?.employee_name || r.mobile || '').trim().replace(/[^\w.-]+/g, '_')}${r.code && r.code !== 'Not linked' ? `_${r.code}` : ''}.pdf`;

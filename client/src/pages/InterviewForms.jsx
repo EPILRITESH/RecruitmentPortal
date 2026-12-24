@@ -166,7 +166,7 @@ export default function InterviewForms() {
     setPdfBusy([0, rows.length]);
     try {
       const stamp = new Date().toISOString().slice(0, 10);
-      await downloadFormsPdf(rows, rows.length === 1 ? formPdfName(rows[0]) : `Interview-forms-${rows.length}-${stamp}.pdf`, (d, t) => setPdfBusy([d, t]));
+      await downloadFormsPdf(rows, rows.length === 1 ? formPdfName(rows[0]) : `FMS-26B_INTERVIEW_FORMS_-_${rows.length}_forms_${stamp}.pdf`, (d, t) => setPdfBusy([d, t]));
       toast(`PDF downloaded – ${rows.length} form${rows.length > 1 ? 's' : ''}`);
     } catch (err) { toast(`PDF failed: ${err.message}`, 'error'); }
     setPdfBusy(null);
