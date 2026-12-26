@@ -52,8 +52,10 @@ r.get('/deck', async (req, res) => {
   const candidates = cand.map((c) => ({ id: c.id, name: c.name, source: c.source, designation: c.designation || '', company: c.company || '' }));
   const requirements = await all(`SELECT id, code, company, designation, status, substr(COALESCE(request_date, created_at),1,10) AS d FROM requirements`);
   const portal = await all(`SELECT platform, posted_date AS d, amount FROM portal_payments`);
+  // applications that came in from the job portals (Outward → Review queue), by the day they came
+  const intake = await all(`SELECT source, substr(created_at,1,10) AS d FROM intake`);
   const targets = { ...DEFAULT_TARGETS, ...JSON.parse((await setting('deck_targets', '')) || '{}') };
-  res.json({ events, duplicates: 0, candidates, requirements, portal, targets, today: now().slice(0, 10) }); // India date, not UTC
+  res.json({ events, duplicates: 0, candidates, requirements, portal, intake, targets, today: now().slice(0, 10) }); // India date, not UTC
 });
 
 r.put('/deck/targets', requireRole(), async (req, res) => {

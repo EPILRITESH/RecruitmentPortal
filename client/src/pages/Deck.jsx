@@ -19,13 +19,14 @@ const PAGES = [
   ['8', '8) RETENTION NAME WISE'],
   ['8a', '8-A) MONTHWISE RETENTION'],
   ['9', '9) AGENCY PAYMENT SUMMARY'],
+  ['10', '10) JOB PORTAL PERFORMANCE – QUARTERLY'],
 ];
 // side panel: pages grouped by module
 const GROUPS = [
   { title: 'Summary', icon: LayoutDashboard, color: '#1a73e8', pages: [['1', 'Recruitment summary', 'Actual']] },
   { title: 'Outward', icon: Users, color: '#e52592', pages: [['2', 'Outward 5×3 / 5×4', 'Actual'], ['3', 'Outward candidates', 'Actual'], ['4', 'Outward 5×3 / 5×4', 'Planned']] },
   { title: 'Onboarding', icon: UserCheck, color: '#e8710a', pages: [['5', 'Onboard 5×3 / 5×4', 'Actual'], ['6', 'Onboard candidates', 'Actual']] },
-  { title: 'Placement', icon: Briefcase, color: '#12b5cb', pages: [['7a', 'Placement weekly', '5×4'], ['7b', 'Placement agency', '5×4']] },
+  { title: 'Placement', icon: Briefcase, color: '#12b5cb', pages: [['7a', 'Placement weekly', '5×4'], ['7b', 'Placement agency', '5×4'], ['10', 'Job portal quarterly', 'Apna / WorkIndia']] },
   { title: 'Retention', icon: HeartHandshake, color: '#34a853', pages: [['8', 'Retention name wise', ''], ['8a', 'Monthwise retention', '']] },
   { title: 'Payments', icon: Wallet, color: '#f9ab00', pages: [['9', 'Agency payment summary', '']] },
 ];
@@ -736,6 +737,92 @@ function PaymentSummary({ data }) {
   );
 }
 
+// ---------------------------------------------------------------- 10) job portal performance, quarter by month (Apna Jobs / WorkIndia)
+const PQ_COUNTS = [
+  ['outward', 'No. of Outward Calls'], ['screening', 'No. of Candidate Screenings'], ['interview', 'No. of Interviews'],
+  ['selection', 'No. of Selections'], ['joined', 'No. of Joinings'], ['enquiry', 'No. of Inward Enquiries'],
+];
+const PQ_PCTS = [
+  ['screening', 'outward', 'Outward to Screening %'], ['interview', 'outward', 'Outward to Interview %'], ['selection', 'outward', 'Outward to Selection %'],
+  ['joined', 'outward', 'Outward to Joining %'], ['interview', 'screening', 'Screening to Interview %'], ['selection', 'interview', 'Interview to Selection %'],
+  ['joined', 'selection', 'Selection to Joining %'],
+];
+const PQ_NAMES = { 'APNA JOB': 'Apna Jobs', 'WORK INDIA': 'WorkIndia' };
+const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function PortalQuarter({ data }) {
+  const ty = +data.today.slice(0, 4);
+  const [year, setYear] = useState(String(ty));
+  const [q, setQ] = useState(String(Math.floor((+data.today.slice(5, 7) - 1) / 3) + 1));
+  const [srcMode, setSrcMode] = useState('');
+  const cm = useMemo(() => Object.fromEntries(data.candidates.map((c) => [c.id, c])), [data]);
+  const months = [0, 1, 2].map((i) => `${year}-${String((+q - 1) * 3 + i + 1).padStart(2, '0')}`);
+  const all = sortSrc([...new Set(data.candidates.map((c) => c.source).filter(Boolean))]);
+  const sources = srcMode === 'all' ? all : srcMode ? [srcMode] : ['APNA JOB', 'WORK INDIA'];
+  // counts[source][month][metric]
+  const counts = useMemo(() => {
+    const g = {};
+    const add = (src, d, t) => { const m = d?.slice(0, 7); if (!src || !months.includes(m)) return; ((g[src] ||= {})[m] ||= {})[t] = (g[src][m][t] || 0) + 1; };
+    for (const e of data.events) if (PQ_COUNTS.some(([t]) => t === e.t)) add(cm[e.c]?.source, e.d, e.t);
+    for (const x of data.intake || []) add(x.source, x.d, 'enquiry');
+    return g;
+  }, [data, cm, year, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const val = (src, m, t) => (m ? counts[src]?.[m]?.[t] || 0 : months.reduce((s, mm) => s + (counts[src]?.[mm]?.[t] || 0), 0));
+  const cell = (src, m, row) => {
+    if (row.length === 2) return n0(val(src, m, row[0]));
+    const b = val(src, m, row[1]);
+    return b ? `${((val(src, m, row[0]) / b) * 100).toFixed(2)}%` : '-';
+  };
+  const rows = [...PQ_COUNTS, ...PQ_PCTS];
+  const years = [...new Set([String(ty + 1), String(ty), String(ty - 1), ...data.events.map((e) => e.d?.slice(0, 4)).filter(Boolean)])].sort().reverse();
+  const qLabel = `Q${q} Total`;
+  const csv = () => {
+    const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    const head = ['Sr. No.', 'Source', 'Performance Metrics', ...months.map((m) => MONTH_FULL[+m.slice(5) - 1]), qLabel];
+    const lines = sources.flatMap((src) => rows.map((row, i) => [i + 1, PQ_NAMES[src] || src, row[row.length - 1], ...months.map((m) => cell(src, m, row)), cell(src, null, row)]));
+    const blob = new Blob([`\ufeff${[head, ...lines].map((l) => l.map(esc).join(',')).join('\n')}`], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `job-portal-performance-Q${q}-${year}.csv`; a.click();
+  };
+  const NAVY = '#0b1f4b', GOLD = '#d4a72c';
+  const b = '1px solid #1e2a44';
+  const tdc = 'px-2 py-1.5 text-[13px] tabular-nums text-slate-900';
+  return (
+    <Canvas boxed filters={<>
+      <FilterBox tone="orange" label="YEAR" value={year} options={years} onChange={(v) => setYear(v || String(ty))} />
+      <FilterBox tone="orange" label="QUARTER" value={q} options={[['1', 'Q1 · Jan – Mar'], ['2', 'Q2 · Apr – Jun'], ['3', 'Q3 · Jul – Sep'], ['4', 'Q4 · Oct – Dec']].map(([value, label]) => ({ value, label }))} onChange={(v) => setQ(v || '1')} />
+      <FilterBox label="CANDIDATE FROM" value={srcMode} options={[{ value: 'all', label: 'All sources' }, ...all.map((s) => ({ value: s, label: s }))]} onChange={setSrcMode} />
+    </>}>
+      <Title right={<Button size="sm" variant="secondary" onClick={csv}>Download Excel (CSV)</Button>}>JOB PORTAL PERFORMANCE REPORT – Q{q} {year}</Title>
+      <div className="overflow-x-auto rounded-md" style={{ border: `3px solid ${GOLD}` }}>
+        <table className="w-full min-w-[760px] border-collapse" style={{ fontFamily: 'Georgia, Cambria, serif' }}>
+          <thead><tr style={{ background: NAVY }}>
+            {['Sr. No.', 'Source', 'Performance Metrics', ...months.map((m) => MONTH_FULL[+m.slice(5) - 1]), qLabel].map((h, i) => (
+              <th key={h} className="px-2 py-3 text-[14px] font-bold text-white" style={{ border: b, borderBottom: `3px solid ${GOLD}`, minWidth: i > 2 ? 96 : undefined }}>{h}</th>
+            ))}
+          </tr></thead>
+          {sources.map((src, si) => (
+            <tbody key={src} style={si ? { borderTop: `4px solid ${GOLD}` } : undefined}>
+              {rows.map((row, i) => (
+                <tr key={row[row.length - 1]} className="hover:bg-amber-50/50" style={i === PQ_COUNTS.length ? { borderTop: '2px solid #1e2a44' } : undefined}>
+                  <td className={`${tdc} w-14 text-center font-bold`} style={{ border: b }}>{i + 1}</td>
+                  {i === 0 && <td rowSpan={rows.length} className="w-40 px-2 text-center text-[19px] font-bold" style={{ border: b, background: '#bfdbfe', color: NAVY }}>{PQ_NAMES[src] || src}</td>}
+                  <td className={`${tdc} font-bold`} style={{ border: b }}>{row[row.length - 1]}</td>
+                  {months.map((m) => <td key={m} className={`${tdc} text-center`} style={{ border: b }}>{cell(src, m, row)}</td>)}
+                  <td className={`${tdc} text-center font-bold`} style={{ border: b, background: '#fef9e7' }}>{cell(src, null, row)}</td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      <div className="mt-3 text-[11.5px] leading-relaxed text-slate-500">
+        By the actual date of each step, counted on the candidate's “Candidate from”. Outward calls = outward entries · Screening = Step 4 Accepted · Interview = Step 7 Came ·
+        Selection = Step 8 / 9 Selected · Joining = HR orientation Joined (joining date) · Inward enquiries = applications that came into Outward → Review queue from the portal.
+        % = first ÷ second × 100 (e.g. Outward to Interview % = interviews ÷ outward calls).
+      </div>
+    </Canvas>
+  );
+}
+
 function TargetsModal({ targets, onClose, onSaved }) {
   const [t, setT] = useState(JSON.parse(JSON.stringify(targets)));
   const L = { week: 'Outward – per week (5*3)', month: 'Outward – per month (5*4)', onboard_week: 'Onboarding – per week', onboard_month: 'Onboarding – per month' };
@@ -761,7 +848,7 @@ export default function Deck() {
   const desigs = useMemo(() => [...new Set((data?.candidates || []).map((c) => c.designation).filter(Boolean))].sort(), [data]);
   const isAdmin = auth.user?.role === 'admin';
   const P = { 1: Page1, 2: (p) => <OutwardPlan {...p} by="d" />, 3: OutwardCandidates, 4: (p) => <OutwardPlan {...p} by="p" />, 5: OnboardPlan, 6: OnboardCandidates,
-    '7a': WeeklyPortal, '7b': AgencyPerf, 8: RetentionNames, '8a': RetentionMonthNames, 9: PaymentSummary }[page];
+    '7a': WeeklyPortal, '7b': AgencyPerf, 8: RetentionNames, '8a': RetentionMonthNames, 9: PaymentSummary, 10: PortalQuarter }[page];
   return (
     <div className="-mx-4 -my-6 flex min-h-screen flex-col bg-[#f4f7f5] sm:-mx-6 lg:flex-row">
       <aside className="relative shrink-0 overflow-hidden border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:overflow-y-auto lg:border-b-0 lg:border-r">
