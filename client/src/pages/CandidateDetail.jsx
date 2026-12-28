@@ -129,8 +129,6 @@ export default function CandidateDetail() {
                     </div>
                   ))}
                   <div className="flex flex-wrap gap-3 text-sm">
-                    {a.typing_file && <a className="link flex items-center gap-1.5" href={fileUrl(a.typing_file)} target="_blank" rel="noreferrer"><FileText className="h-4 w-4" />Typing test screenshot</a>}
-                    {a.disc_file && <a className="link flex items-center gap-1.5" href={fileUrl(a.disc_file)} target="_blank" rel="noreferrer"><FileText className="h-4 w-4" />DISC test PDF</a>}
                   </div>
                 </div>
               </Card>

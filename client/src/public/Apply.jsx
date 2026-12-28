@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CheckCircle2, ExternalLink } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { api } from '../api';
 import { Button, Field, ErrorBox, Spinner } from '../components/ui';
 
@@ -58,10 +58,6 @@ export const INTERVIEW_FORM = [
   },
 ];
 
-const TESTS = [
-  ['typing', 'Typing test – share screenshot', 'https://www.speedtypingonline.com/typing-test', 'image/*,.pdf'],
-  ['disc', 'DISC personality test – share PDF', 'https://discpersonalitytesting.com/free-disc-test/', '.pdf,image/*'],
-];
 
 export default function Apply() {
   const { token } = useParams();
@@ -124,15 +120,8 @@ export default function Apply() {
             </div>
           ))}
           <div className="card overflow-hidden">
-            <div className="bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white">Section {sections.length + 1} of {sections.length + 1} · Tests & resume</div>
+            <div className="bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white">Section {sections.length + 1} of {sections.length + 1} · Resume</div>
             <div className="space-y-4 p-5">
-              {TESTS.map(([k, label, url, accept]) => (
-                <Field key={k} label={`${label} *`}>
-                  <a href={url} target="_blank" rel="noreferrer" className="link mb-1.5 inline-flex items-center gap-1 text-sm">Open the test <ExternalLink className="h-3.5 w-3.5" /></a>
-                  <input type="file" className="input" accept={accept} required={!info.files?.[k]} onChange={(e) => setFiles({ ...files, [k]: e.target.files[0] })} />
-                  {info.files?.[k] && <div className="mt-1 text-xs text-slate-500">Already received – upload again to replace.</div>}
-                </Field>
-              ))}
               <Field label={info.has_resume ? 'Resume (already received – upload again to replace)' : 'Upload your resume (PDF / photo) *'}>
                 <input type="file" className="input" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" required={!info.has_resume} onChange={(e) => setFiles({ ...files, resume: e.target.files[0] })} />
               </Field>

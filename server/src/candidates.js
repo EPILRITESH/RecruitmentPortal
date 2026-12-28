@@ -42,13 +42,8 @@ export async function createCandidate(b, opts = {}) {
     b.resume_text || null, crypto.randomBytes(9).toString('base64url'), opts.channel || 'manual', opts.user?.id ?? null, now());
   const id = Number(x.lastInsertRowid);
   await startWorkflow('candidate', id);
-  // interview form already filled on the common link (before this outward entry) → attach it
-  const sub = await get(`SELECT * FROM form_submissions WHERE mobile=? AND candidate_id IS NULL AND form_at >= datetime('now', '-60 days') ORDER BY form_at DESC LIMIT 1`, mobile).catch(() => null);
-  if (sub) {
-    const fd = JSON.parse(sub.form_data || '{}');
-    await attachForm(id, fd, sub.form_at, { completeS06: false, resumePath: opts.resume_path ? null : fd.resume_file || null, log: 'Interview form attached (filled earlier on the common link)' });
-    await run('UPDATE form_submissions SET candidate_id=? WHERE mobile=? AND candidate_id IS NULL', id, mobile);
-  }
+  // interview form already filled (common link / Google Form) before this outward entry → attach it (same mobile, or name + position + date)
+  try { await (await import('./formLink.js')).autoLinkForms({ candidateId: id }); } catch (e) { console.error('form link', e.message); }
   await logActivity('candidate', id, opts.channel && opts.channel !== 'manual' ? `Applied via ${opts.channel}` : 'Candidate added', `Source: ${source}`, opts.user?.id);
   await runAutomations('candidate.created', { candidate_id: id });
   const hasCv = !!(opts.resume_path || /^https?:/.test(b.resume_url || ''));

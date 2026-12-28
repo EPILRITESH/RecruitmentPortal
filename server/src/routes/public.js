@@ -48,7 +48,6 @@ r.post('/interview-form', formUpload, async (req, res) => {
   const mobile = normMobile(a.contact);
   if (!String(a.employee_name || '').trim() || mobile.length !== 10) throw httpError(400, 'Please enter your name and a 10-digit mobile number');
   const fileOf = (k) => req.files?.[k]?.[0];
-  for (const k of ['typing', 'disc']) if (fileOf(k)) a[`${k}_file`] = await saveUpload(fileOf(k));
   const resumePath = fileOf('resume') ? await saveUpload(fileOf('resume')) : null;
   if (resumePath) a.resume_file = resumePath;
   a.source = 'Common interview form link';
@@ -59,8 +58,10 @@ r.post('/interview-form', formUpload, async (req, res) => {
   let targets = cands.filter((c) => c.s06 || !c.form_at);
   if (!targets.length && cands.length) targets = [cands[0]];
   for (const c of targets) await attachForm(c.id, a, at, { resumePath });
-  await run('INSERT INTO form_submissions(mobile, name, form_data, form_at, candidate_id, source, created_at) VALUES(?,?,?,?,?,?,?)',
+  const ins = await run('INSERT INTO form_submissions(mobile, name, form_data, form_at, candidate_id, source, created_at) VALUES(?,?,?,?,?,?,?)',
     mobile, String(a.employee_name).trim(), JSON.stringify(a), at, targets[0]?.id ?? null, 'Common link', at);
+  // mobile not in Outward (typed wrong / another number) → match by name, position and date
+  if (!targets.length) await (await import('../formLink.js')).autoLinkForms({ subId: Number(ins.lastInsertRowid) }).catch(() => 0);
   res.json({ ok: true });
 });
 

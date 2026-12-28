@@ -39,7 +39,7 @@ export function CommonFormLinkButton({ size, variant = 'secondary' }) {
       {open && (
         <Modal open onClose={() => setOpen(false)} title="Common interview form link"
           footer={<Button onClick={() => setOpen(false)}>Close</Button>}>
-          <p className="mb-3 text-sm text-slate-500">One link for every candidate (in place of the Google Form). The form is matched to the outward entry by the mobile number the candidate enters, and Step 6 is marked “Form Filled” automatically. If there is no outward entry yet, it waits under “Not linked” and is attached when the entry is made.</p>
+          <p className="mb-3 text-sm text-slate-500">One link for every candidate (in place of the Google Form). The form is matched to the outward entry by itself – by the mobile number, or by name + position + date when the number differs – and Step 6 is marked “Form Filled” automatically. If there is no outward entry yet, it is attached as soon as the entry is made.</p>
           <div className="flex items-center gap-2">
             <input className="input flex-1 font-mono text-sm" readOnly value={link} onFocus={(e) => e.target.select()} />
             <Button variant="secondary" icon={Copy} onClick={() => { navigator.clipboard.writeText(link); toast('Link copied'); }}>Copy</Button>
@@ -66,10 +66,10 @@ export function CommonFormLinkButton({ size, variant = 'secondary' }) {
 function csv(rows) {
   const cols = [['code', 'Candidate Code'], ['name', 'Name'], ['mobile', 'Mobile'], ['designation', 'Designation'], ['company', 'Company'], ['source', 'Candidate From'], ['form_at', 'Filled On']];
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = [...cols.map(([, l]) => l), ...ALL_FIELDS.map(([, l]) => short(l)), 'Resume', 'Typing test', 'DISC test'];
+  const head = [...cols.map(([, l]) => l), ...ALL_FIELDS.map(([, l]) => short(l)), 'Resume'];
   const lines = rows.map((r) => [
     ...cols.map(([k]) => r[k]), ...ALL_FIELDS.map(([k]) => r.form_data[k]),
-    r.resume_path ? 'Uploaded' : r.resume_url || '', r.form_data.typing_file ? 'Uploaded' : '', r.form_data.disc_file ? 'Uploaded' : '',
+    r.resume_path ? 'Uploaded' : r.resume_url || '',
   ].map(esc).join(','));
   const blob = new Blob([`\ufeff${[head.map(esc).join(','), ...lines].join('\n')}`], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
@@ -82,8 +82,6 @@ export function Files({ r, className = '' }) {
     <div className={`flex flex-wrap gap-x-3 gap-y-1 text-sm ${className}`}>
       {r.resume_path && <a className="link inline-flex items-center gap-1" href={fileUrl(r.resume_path)} target="_blank" rel="noreferrer"><FileText className="h-3.5 w-3.5" />Resume</a>}
       {!r.resume_path && r.resume_url && <a className="link inline-flex items-center gap-1" href={r.resume_url} target="_blank" rel="noreferrer"><Link2 className="h-3.5 w-3.5" />Resume link</a>}
-      {a.typing_file && <a className="link inline-flex items-center gap-1" href={fileUrl(a.typing_file)} target="_blank" rel="noreferrer"><FileText className="h-3.5 w-3.5" />Typing test</a>}
-      {a.disc_file && <a className="link inline-flex items-center gap-1" href={fileUrl(a.disc_file)} target="_blank" rel="noreferrer"><FileText className="h-3.5 w-3.5" />DISC test</a>}
     </div>
   );
 }
@@ -115,7 +113,7 @@ function FormView({ r, onClose }) {
   const a = r.form_data;
   return (
     <Modal open wide onClose={onClose} title={`Interview form – ${r.name}`}
-      footer={<><FormPdfButton r={r} size={undefined} variant="secondary" label="Download PDF" />{r.code !== 'Not linked' && <Link to={`/candidates/${r.id}`}><Button variant="secondary" icon={ExternalLink}>Open candidate</Button></Link>}<Button onClick={onClose}>Close</Button></>}>
+      footer={<><FormPdfButton r={r} size={undefined} variant="secondary" label="Download PDF" />{r.code !== 'Not linked' && r.id && <Link to={`/candidates/${r.id}`}><Button variant="secondary" icon={ExternalLink}>Open candidate</Button></Link>}<Button onClick={onClose}>Close</Button></>}>
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
         <span>{r.code}</span><span>{r.mobile}</span><span>{r.designation}{r.company ? ` · ${r.company}` : ''}</span><span>Filled {fmtDate(r.form_at)}</span>
       </div>
@@ -148,12 +146,14 @@ export default function InterviewForms() {
   const [sel, setSel] = useState(() => new Set());
   const [pdfBusy, setPdfBusy] = useState(null);
   const { data, loading, reload } = useApi(`/interview-forms?q=${encodeURIComponent(q)}&from=${from}&to=${to}`, [q, from, to]);
-  const filled = data?.filled || [];
+  // every filled form; one without an outward entry yet shows "No outward entry yet"
+  const filled = (data?.filled || []).map((r) => ({
+    ...r, key: r.sub_id ? `s${r.sub_id}` : `c${r.id}`, linked: !!r.id, name: r.name || r.form_name, mobile: r.mobile || r.form_mobile,
+    code: r.code || 'Not linked', resume_path: r.resume_path || r.form_data?.resume_file,
+  }));
   const waiting = data?.waiting || [];
-  const unlinked = data?.unlinked || [];
   // rows of the open tab, as the PDF needs them
-  const tabRows = tab === 'filled' ? filled.map((r) => ({ ...r, key: `c${r.id}` }))
-    : tab === 'unlinked' ? unlinked.map((r) => ({ ...r, key: `u${r.id}`, code: 'Not linked', resume_path: r.form_data?.resume_file })) : [];
+  const tabRows = tab === 'filled' ? filled : [];
   const picked = tabRows.filter((r) => sel.has(r.key));
   const toggle = (k) => setSel((s0) => { const s1 = new Set(s0); if (s1.has(k)) s1.delete(k); else s1.add(k); return s1; });
   const allOn = tabRows.length > 0 && tabRows.every((r) => sel.has(r.key));
@@ -177,7 +177,7 @@ export default function InterviewForms() {
   const link = async (r) => {
     const code = window.prompt(`Link the form of ${r.name} (${r.mobile}) to which outward entry? Enter the code, e.g. OUT-3301`);
     if (!code) return;
-    try { const x = await api(`/interview-forms/submissions/${r.id}/link`, { method: 'POST', body: { code } }); toast(`Linked to ${x.code}`); reload(); } catch (e) { toast(e.message, 'error'); }
+    try { const x = await api(`/interview-forms/submissions/${r.sub_id}/link`, { method: 'POST', body: { code } }); toast(`Linked to ${x.code}`); reload(); } catch (e) { toast(e.message, 'error'); }
   };
 
   return (
@@ -188,7 +188,7 @@ export default function InterviewForms() {
             {pdfBusy ? `Making PDF… ${pdfBusy[0]}/${pdfBusy[1]}` : picked.length ? `Download PDF (${picked.length} selected)` : `Download all as PDF (${tabRows.length})`}</Button>}
           {tab === 'filled' && filled.length > 0 && <Button variant="secondary" icon={Download} onClick={() => csv(filled)}>Export (Excel / CSV)</Button>}</>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Tabs value={tab} onChange={changeTab} tabs={[{ value: 'filled', label: 'Filled forms', count: filled.length }, { value: 'waiting', label: 'Waiting to fill', count: waiting.length }, { value: 'unlinked', label: 'Not linked', count: unlinked.length }]} />
+        <Tabs value={tab} onChange={changeTab} tabs={[{ value: 'filled', label: 'Filled forms', count: filled.length }, { value: 'waiting', label: 'Waiting to fill', count: waiting.length }]} />
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input className="input !pl-9" placeholder="Search name, mobile, code, designation, company…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -212,46 +212,17 @@ export default function InterviewForms() {
               <tbody>{filled.map((r) => {
                 const a = r.form_data;
                 return (
-                  <tr key={r.id} className={`cursor-pointer hover:bg-slate-50 ${sel.has(`c${r.id}`) ? 'bg-indigo-50/60' : ''}`} onClick={() => setView(r)}>
-                    <Check k={`c${r.id}`} />
+                  <tr key={r.key} className={`cursor-pointer hover:bg-slate-50 ${sel.has(r.key) ? 'bg-indigo-50/60' : ''}`} onClick={() => setView(r)}>
+                    <Check k={r.key} />
                     <td className="td whitespace-nowrap text-xs text-slate-500">{fmtDate(r.form_at)}</td>
-                    <td className="td"><div className="text-sm font-medium text-slate-800">{r.name}</div><div className="text-xs text-slate-400">{r.code} · {r.mobile}</div></td>
+                    <td className="td"><div className="text-sm font-medium text-slate-800">{r.name}</div><div className="text-xs text-slate-400">{r.linked ? <Link className="link" to={`/candidates/${r.id}`} onClick={(e) => e.stopPropagation()}>{r.code}</Link> : <span className="rounded bg-amber-50 px-1 text-amber-700" title="No outward entry with this name / mobile yet – it is linked by itself when the outward entry is made">No outward entry yet</span>} · {r.mobile}</div></td>
                     <td className="td text-sm">{r.designation || a.position || '—'}<div className="text-xs text-slate-400">{r.company}</div></td>
                     <td className="td text-sm">{a.qualification || '—'}</td>
                     <td className="td text-sm">{a.fresher_experienced ? <Badge color={a.fresher_experienced === 'Fresher' ? 'blue' : 'indigo'}>{a.fresher_experienced}</Badge> : '—'}</td>
                     <td className="td whitespace-nowrap text-sm">{a.current_salary || '—'} → {a.expected_salary || '—'}</td>
                     <td className="td text-sm">{a.notice_period || '—'}</td>
                     <td className="td" onClick={(e) => e.stopPropagation()}><Files r={r} /></td>
-                    <td className="td whitespace-nowrap" onClick={(e) => e.stopPropagation()}><Button size="sm" variant="ghost" icon={Eye} onClick={() => setView(r)}>View</Button><FormPdfButton r={r} /></td>
-                  </tr>
-                );
-              })}</tbody>
-            </table>
-          </div>
-        )
-      ) : tab === 'unlinked' ? (
-        !unlinked.length ? <Empty text="Every form is linked to an outward entry." /> : (
-          <div className="card overflow-x-auto">
-            <div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">Forms filled (common link / old Google Form) whose mobile number has no outward entry. They are attached automatically when an outward entry with the same mobile is made – or link one by hand.</div>
-            <table className="w-full">
-              <thead><tr><CheckAll /><th className="th">Filled on</th><th className="th">Name</th><th className="th">Position</th><th className="th">Qualification</th><th className="th">Fresher / Exp.</th><th className="th">Source</th><th className="th" /></tr></thead>
-              <tbody>{unlinked.map((r) => {
-                const a = r.form_data;
-                const row = { ...r, code: 'Not linked', resume_path: a.resume_file };
-                return (
-                  <tr key={r.id} className={`cursor-pointer hover:bg-slate-50 ${sel.has(`u${r.id}`) ? 'bg-indigo-50/60' : ''}`} onClick={() => setView(row)}>
-                    <Check k={`u${r.id}`} />
-                    <td className="td whitespace-nowrap text-xs text-slate-500">{fmtDate(r.form_at)}</td>
-                    <td className="td"><div className="text-sm font-medium text-slate-800">{r.name}</div><div className="text-xs text-slate-400">{r.mobile}</div></td>
-                    <td className="td text-sm">{a.position || '—'}</td>
-                    <td className="td text-sm">{a.qualification || '—'}</td>
-                    <td className="td text-sm">{a.fresher_experienced || '—'}</td>
-                    <td className="td text-xs text-slate-500">{r.source}</td>
-                    <td className="td whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                      <Button size="sm" variant="ghost" icon={Eye} onClick={() => setView(row)}>View</Button>
-                      <FormPdfButton r={row} />
-                      <Button size="sm" variant="secondary" icon={Link2} onClick={() => link(r)}>Link to outward</Button>
-                    </td>
+                    <td className="td whitespace-nowrap" onClick={(e) => e.stopPropagation()}><Button size="sm" variant="ghost" icon={Eye} onClick={() => setView(r)}>View</Button><FormPdfButton r={r} />{!r.linked && r.sub_id && <Button size="sm" variant="ghost" icon={Link2} onClick={() => link(r)} title="Link to an outward code by hand">Link</Button>}</td>
                   </tr>
                 );
               })}</tbody>
