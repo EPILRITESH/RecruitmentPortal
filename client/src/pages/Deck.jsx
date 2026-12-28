@@ -539,14 +539,20 @@ function WeeklyPortal({ data }) {
   const [f, setF] = useFilters(data.today, 'all');
   const cm = Object.fromEntries(data.candidates.map((c) => [c.id, c]));
   const ev = data.events.map((e) => ({ ...e, ...cm[e.c] }));
-  const sources = sortSrc([...new Set(data.candidates.map((c) => c.source))]);
+  const sources = sortSrc([...new Set([...data.candidates.map((c) => c.source), ...data.portal.map((p) => p.platform)].filter(Boolean))]);
   const g = {};
   for (const e of ev) {
     if (!METRICS.some(([m]) => m === e.t) || !e.d) continue;
-    const w = isoWeek(e.d).key; ((g[w] ||= {})[e.t] ||= {})[e.source] = (g[w][e.t][e.source] || 0) + 1;
+    // AGENCY PAYMENT = rupees paid (Step 22 "Paid" amount), the other rows = number of candidates
+    const w = isoWeek(e.d).key; ((g[w] ||= {})[e.t] ||= {})[e.source] = (g[w][e.t][e.source] || 0) + (e.t === 'agency' ? Number(e.amt) || 0 : 1);
+  }
+  // Portal Payment (Apna / WorkIndia plans…) → AGENCY PAYMENT of the week it was posted
+  for (const p of data.portal) {
+    if (!p.d || !p.platform) continue;
+    const w = isoWeek(p.d).key; ((g[w] ||= {}).agency ||= {})[p.platform] = (g[w].agency[p.platform] || 0) + (Number(p.amount) || 0);
   }
   // every week from the first activity up to the current week + the upcoming week (rolls forward automatically)
-  const first = ev.reduce((m, e) => (e.d && METRICS.some(([x]) => x === e.t) && e.d < m ? e.d : m), data.today);
+  const first = [...ev.filter((e) => METRICS.some(([x]) => x === e.t)).map((e) => e.d), ...data.portal.map((p) => p.d)].reduce((m, d) => (d && d < m ? d : m), data.today);
   const next = ymd(new Date(new Date(`${data.today}T00:00:00Z`).getTime() + 7 * 864e5));
   const wk = weeksIn({ from: first, to: next }, [], 'd');
   const weeks = wk.map((w) => w.key);
@@ -565,7 +571,7 @@ function WeeklyPortal({ data }) {
         <table className="w-full border-collapse [&_tbody_tr:hover]:bg-emerald-50/50">
           <thead className="sticky top-0 z-[1] shadow-[0_1px_0_#e2e8f0]"><tr><th className={th}>WEEK</th><th className={`${th} text-left`}>METRIC</th>{sources.map((s) => <th key={s} className={`${th} text-left`}>{s}</th>)}</tr></thead>
           <tbody>{rows.map((x) => (
-            <tr key={x.w + x.m} style={x.w === cur ? { background: '#ecfdf5' } : x.w > cur ? { background: '#f8fafc', color: '#94a3b8' } : undefined}><td className={`${td} whitespace-nowrap text-center`} title={`${ddmmyy(info[x.w].start)} to ${ddmmyy(info[x.w].end)}`}>{label(x.w)}{x.w === cur ? ' ●' : ''}</td><td className={`${td} whitespace-nowrap`}>{x.l}</td>{sources.map((s) => <td key={s} className={`${td}`}>{x.v[s] || 0}</td>)}</tr>
+            <tr key={x.w + x.m} style={x.w === cur ? { background: '#ecfdf5' } : x.w > cur ? { background: '#f8fafc', color: '#94a3b8' } : undefined}><td className={`${td} whitespace-nowrap text-center`} title={`${ddmmyy(info[x.w].start)} to ${ddmmyy(info[x.w].end)}`}>{label(x.w)}{x.w === cur ? ' ●' : ''}</td><td className={`${td} whitespace-nowrap`}>{x.l}</td>{sources.map((s) => <td key={s} className={`${td}`}>{x.m === 'agency' ? money(x.v[s]) : x.v[s] || 0}</td>)}</tr>
           ))}</tbody>
         </table>
       </div>
