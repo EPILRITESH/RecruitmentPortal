@@ -668,14 +668,19 @@ function RetentionNames({ data }) {
 }
 
 function RetentionMonthNames({ data }) {
-  const y = data.today.slice(0, 4);
-  const months = Array.from({ length: +data.today.slice(5, 7) }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`);
+  // default: the last 12 months up to this month (so the old year is not lost in January); or one whole year
+  const [year, setYear] = useState('');
+  const ty = +data.today.slice(0, 4), tm = +data.today.slice(5, 7);
+  const years = [...new Set([String(ty), ...data.events.filter((e) => e.t === 'retained' && e.d).map((e) => e.d.slice(0, 4))])].sort().reverse();
+  const months = year
+    ? Array.from({ length: +year === ty ? tm : 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
+    : Array.from({ length: 12 }, (_, i) => { const d = new Date(Date.UTC(ty, tm - 12 + i, 1)); return d.toISOString().slice(0, 7); });
   const by = {};
   for (const e of data.events) if (e.t === 'retained' && e.d && months.includes(mKey(e.d))) (by[mKey(e.d)] ||= []).push(data.candidates.find((c) => c.id === e.c)?.name);
   const n = Math.max(0, ...Object.values(by).map((a) => a.length));
   const rows = Array.from({ length: n }, (_, i) => months.map((m) => { const a = by[m] || []; return a[a.length - n + i] || '-'; }));
   return (
-    <Canvas boxed>
+    <Canvas boxed filters={<FilterBox tone="orange" label="LAST 12 MONTHS" value={year} options={years.map((y) => ({ value: y, label: `YEAR ${y}` }))} onChange={setYear} />}>
       <div className="h-6" />
       <Title>MONTHWISE RETATION WITH NAMES</Title>
       <div className={`overflow-x-auto ${box}`}>
